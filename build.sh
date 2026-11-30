@@ -141,7 +141,7 @@ hide_others() {
 
 # GFM, like the Next.js site's remark-gfm: no YAML blocks, GitHub alerts or
 # :emoji: codes. Maths becomes MathML, which browsers draw themselves.
-pandoc_md() { pandoc -f gfm-yaml_metadata_block-alerts-emoji -t html5 --mathml --wrap=preserve; }
+pandoc_md() { pandoc -f gfm-yaml_metadata_block-alerts-emoji -t html5 --math-method=mathml --wrap=preserve; }
 
 # A Markdown file without its --- frontmatter ---.
 body_of() { awk 'NR == 1 { next } done { print } /^---\r?$/ { done = 1 }' "$1"; }

@@ -5,15 +5,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version=3.10.2
+version=3.14
 case $(uname -m) in
 x86_64)
   arch=amd64
-  sha256=c7edd535941c48be6a362081a748272837de81ae11777202d9c341d3d8261c9a
+  sha256=c5f4720cdefb3f7bdc5d07202ef579feef0d1370773c873804dd8fdaa8c4f1b8
   ;;
 aarch64 | arm64)
   arch=arm64
-  sha256=1c4d69f2a092bd47cb180e58a4aab7b9637101ced928252458c7d41a7f7fa71d
+  sha256=c692f3d78a415741bbbac4cdbbbe26fa7edca1f43d2301b982fbf4009cc8cf7f
   ;;
 *)
   echo "install-pandoc.sh: no pandoc download for $(uname -m)" >&2
