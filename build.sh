@@ -139,9 +139,10 @@ hide_others() {
 
 # --- Markdown --------------------------------------------------------------
 
-# GFM, like the Next.js site's remark-gfm: no YAML blocks, GitHub alerts or
-# :emoji: codes. Maths becomes MathML, which browsers draw themselves.
-pandoc_md() { pandoc -f gfm-yaml_metadata_block-alerts-emoji -t html5 --math-method=mathml --wrap=preserve; }
+# GFM, like the Next.js site's remark-gfm: no YAML blocks or :emoji: codes,
+# but GitHub's alerts (> [!NOTE]) for notes. Maths becomes MathML, which
+# browsers draw themselves.
+pandoc_md() { pandoc -f gfm-yaml_metadata_block-emoji -t html5 --math-method=mathml --wrap=preserve; }
 
 # A Markdown file without its --- frontmatter ---.
 body_of() { awk 'NR == 1 { next } done { print } /^---\r?$/ { done = 1 }' "$1"; }
@@ -155,7 +156,7 @@ check_markdown() {
   for file in "$@"; do
     printf '\n\n~~~~ build-sh-file\n%s\n~~~~\n\n' "$file"
     if [[ $file == content/blog/* || $file == content/leetcode/* ]]; then body_of "$file"; else cat "$file"; fi
-  done | pandoc -f gfm-yaml_metadata_block-alerts-emoji -t json | awk '
+  done | pandoc -f gfm-yaml_metadata_block-emoji -t json | awk '
     {
       n = split($0, files, /\{"t":"CodeBlock","c":\[\["",\["build-sh-file"\],\[\]\],"/)
       for (i = 2; i <= n; i++) {
