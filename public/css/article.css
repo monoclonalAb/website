@@ -12,34 +12,35 @@
   overflow-wrap: anywhere;
 }
 /* "on this page:", always open: each h2 in Eiko, its h3s under it in Georgia
-   on a 2px rule, like a Leetcode entry's difficulty. */
+   on a hairline, all grey until pointed at, so the heading leads. */
 .outline {
   display: grid;
   gap: 16px;
   border-block: 1px solid var(--rule);
   padding-block: 24px;
 }
-.outline ol {
-  display: grid;
-  gap: 10px;
+.outline > ol {
   font-family: var(--font-display);
-  font-size: 18px;
-  line-height: 26px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.outline > ol > li + li {
+  margin-top: 10px;
 }
 .outline ol ol {
-  gap: 4px;
-  margin-top: 6px;
-  border-left: 2px solid var(--rule);
-  padding-left: 14px;
+  margin-top: 4px;
+  border-left: 1px solid var(--rule);
+  padding-left: 12px;
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 22px;
 }
 .outline a {
-  color: var(--ink);
+  color: var(--muted);
   text-decoration: none;
 }
 .outline a:hover {
+  color: var(--ink);
   text-decoration: underline 1.5px var(--accent);
   text-underline-offset: 4px;
 }
@@ -78,6 +79,11 @@
 .prose :is(ul, ol) {
   padding-left: 28px;
 }
+/* A list stands on the quote's red rule. */
+.prose > :is(ul, ol) {
+  border-left: 2px solid var(--accent);
+  padding-left: 34px;
+}
 .prose ul {
   list-style: disc;
 }
@@ -97,6 +103,48 @@
 }
 .prose blockquote > * + * {
   margin-top: 12px;
+}
+/* A note, "> [!NOTE]" (or TIP, IMPORTANT, WARNING, CAUTION): pandoc makes it
+   a div whose first child is its title. It stands apart on slip paper, inside
+   a hairline.
+   The sides get 4px more than the top, which the line height already pads. */
+.prose > :is(.note, .tip, .important, .warning, .caution) {
+  border: 1px solid var(--rule);
+  background: var(--field);
+  padding: 20px 24px;
+}
+/* Notes and code blocks have Apple's continuous corners where the browser
+   can draw them: the curve eases out of the straight edges, so it needs a
+   longer radius to look as round. Elsewhere, a plain 14px corner. */
+.prose > :is(.note, .tip, .important, .warning, .caution),
+.prose pre {
+  border-radius: 14px;
+}
+@supports (corner-shape: squircle) {
+  .prose > :is(.note, .tip, .important, .warning, .caution),
+  .prose pre {
+    border-radius: 24px;
+    corner-shape: squircle;
+  }
+}
+/* The box says it's a note; the title ("Note") is only for screen readers,
+   like .sr-only. */
+.prose > div > .title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.prose > div > * + * {
+  margin-top: 16px;
+}
+.prose > div > .title + * {
+  margin-top: 0;
+}
+.prose > div > :is(h2, h3, h4, h5, h6) {
+  margin-bottom: 0;
 }
 .prose pre {
   max-width: 100%;
