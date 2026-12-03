@@ -6,7 +6,7 @@ summary: glad i didn't shell-f this idea
 
 ## introduction
 
-recently, my youtube feed prescribed [low-level systems programming](https://www.youtube.com/watch?v=bMhB47Nb2MA) to counterbalance my urge to become a full-time meat proxy.
+recently, my youtube feed prescribed [low-level systems programming](https://www.youtube.com/watch?v=bMhB47Nb2MA) without AI to counterbalance my urge to become a full-time meat proxy.
 
 in my opinion, that was a pretty ludicrous premise. coding without using an llm in 2026? 
 nevertheless, i decided to give it a shot and start with Stephen Brennan's classic ["Write a Shell in C"](https://brennan.io/2015/01/16/write-a-shell-in-c/) guide!
