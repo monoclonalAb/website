@@ -215,13 +215,19 @@ nav.alphabet {
   width: 100vw;
   height: 100%;
   pointer-events: none;
-  mask-image: radial-gradient(ellipse 42% 54% at 52% 50%, transparent 28%, #000 95%);
+  background: radial-gradient(
+    ellipse 42% 73% at 50% 55%,
+    color-mix(in srgb, var(--rule) 50%, transparent),
+    transparent
+  );
+  mask-image: radial-gradient(ellipse 44% 54% at 54% 50%, #0005 12%, #000 87%);
+  filter: blur(1.3px) contrast(0.45) brightness(1.15);
   opacity: 0;
 }
 
 .preview.ready {
   view-transition-name: home-preview;
-  opacity: 0.32;
+  opacity: 0.6;
 }
 
 @media (prefers-reduced-motion: no-preference) {
