@@ -202,35 +202,78 @@ body {
   bottom: var(--edge);
 }
 
-/* A reading page at 80% fills the light half. Fade the other letters
-   away too: the spread prefixes would be cut off at the split. */
-.preview {
-  position: fixed;
-  inset: 0 auto auto 0;
-  width: 62.5%;
-  height: 125%;
-  transform: scale(0.8);
-  transform-origin: top left;
-  border: 0;
+/* Home's split dissolves into the page's own paper. The clear patch in
+   the image keeps the four links legible until they travel to the page. */
+nav.alphabet {
+  position: relative;
+  z-index: 1;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: var(--paper);
   pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .preview,
-  .alphabet .lower [aria-hidden] {
-    transition: opacity 180ms ease-in;
-  }
-}
-
-.preview,
-.hero:has(.preview.ready) .alphabet .lower [aria-hidden] {
   opacity: 0;
 }
 
+.preview {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100%;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 45% 55% at 68% 56%, #0002 18%, #000 95%);
+  opacity: 0;
+  filter: blur(14px);
+  transform: scale(1.055);
+}
+
 .preview.ready {
-  opacity: 1;
-  transition-timing-function: ease-out;
+  view-transition-name: home-preview;
+  opacity: 0.68;
+  filter: blur(1.6px);
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body { transition: background-color 240ms; }
+  .hero::before,
+  .hero .waves { transition: opacity 240ms; }
+  .alphabet .upper,
+  .alphabet .lower [aria-hidden] {
+    transition: opacity 240ms, filter 240ms;
+  }
+  :where(.alphabet .word) { transition: color 240ms; }
+  .preview {
+    transition: opacity 240ms, filter 240ms, transform 240ms;
+  }
+  .preview.ready { transition-duration: var(--page-change); }
+}
+
+body:has(.preview.ready) {
+  --preview-ink: var(--ink);
+  background-color: var(--paper);
+  .hero::before { opacity: 1; }
+  .waves { opacity: 0.32; }
+  .alphabet .upper,
+  .alphabet .lower [aria-hidden] {
+    opacity: 0;
+    filter: blur(8px);
+  }
+  .link:focus-visible { outline-color: var(--preview-ink); }
+  .word { color: var(--preview-ink); }
+  .link:is(:hover, :focus-visible) .word { color: var(--accent); }
+}
+
+@media (prefers-color-scheme: dark) {
+  .hero::before { background: var(--ink); }
+  body:has(.preview.ready) {
+    --preview-ink: var(--paper);
+    --accent: #f0434a;
+    background-color: var(--ink);
+  }
 }
 
 /*

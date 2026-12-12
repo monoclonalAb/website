@@ -22,40 +22,54 @@
   const opening = document.querySelector(".curtain").getAnimations();
   await Promise.allSettled(opening.map((animation) => animation.finished));
 
-  let preview, timer;
+  let active, pending, timer;
 
-  const hide = () => {
-    clearTimeout(timer);
-    if (!preview) return;
-    const old = preview;
-    preview = null;
+  const fadeOut = (old) => {
+    if (!old) return;
     old.classList.remove("ready");
     const fades = old.getAnimations().map((fade) => fade.finished);
     Promise.allSettled(fades).then(() => old.remove());
   };
 
   const show = (link) => {
-    if (!enabled.matches || preview?.src === link.href) return;
-    hide();
+    if (!enabled.matches) link = null;
+    if (link === active) return;
+    active = link;
+    clearTimeout(timer);
+    pending?.remove();
+    pending = null;
+
+    const old = hero.querySelector(".preview.ready");
+    if (!link) return fadeOut(old);
+    if (old?.src === link.href) return;
     const frame = document.createElement("iframe");
-    preview = frame;
+    pending = frame;
     frame.className = "preview";
     frame.inert = true;
     frame.src = link.href;
     frame.onload = () => {
-      if (frame !== preview) return;
-      if (!frame.contentDocument?.querySelector("main")) return hide();
-      frame.contentDocument.documentElement.style.scrollbarWidth = "none";
+      if (frame !== pending) return;
+      const page = frame.contentDocument;
+      if (!page?.querySelector("main")) return show(null);
+      page.documentElement.style.overflow = "hidden";
+      // The links themselves will fill these spaces during navigation.
+      for (const word of page.querySelectorAll(".nav, .main h1")) {
+        word.style.visibility = "hidden";
+      }
+      pending = null;
       frame.classList.add("ready");
+      fadeOut(old);
     };
-    // Start the next page as the last fades, without flashing the alphabet.
-    const pause = hero.querySelector(".preview") ? 0 : 140;
-    timer = setTimeout(() => hero.append(frame), pause);
+    timer = setTimeout(() => hero.append(frame), old ? 0 : 140);
   };
 
+  const resting = () => hero.querySelector("a.link:focus-visible, a.link:hover");
   for (const link of hero.querySelectorAll("a.link")) {
+    // Give the next link a chance to take over before restoring Home.
     const leave = () => {
-      if (preview?.src === link.href) hide();
+      requestAnimationFrame(() => {
+        if (active === link) show(resting());
+      });
     };
     link.addEventListener("pointerenter", (event) => {
       if (event.pointerType !== "touch") show(link);
@@ -67,10 +81,9 @@
     link.addEventListener("blur", leave);
   }
 
-  const resting = hero.querySelector("a.link:focus-visible, a.link:hover");
-  if (resting) show(resting);
-  enabled.addEventListener("change", hide);
+  show(resting());
+  enabled.addEventListener("change", () => show(null));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") hide();
+    if (event.key === "Escape") show(null);
   });
 })();
