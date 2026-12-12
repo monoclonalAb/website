@@ -60,7 +60,7 @@
       frame.classList.add("ready");
       fadeOut(old);
     };
-    timer = setTimeout(() => hero.append(frame), old ? 0 : 140);
+    timer = setTimeout(() => hero.append(frame), old ? 0 : 24);
   };
 
   const resting = () => hero.querySelector("a.link:focus-visible, a.link:hover");
