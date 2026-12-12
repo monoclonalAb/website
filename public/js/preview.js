@@ -19,6 +19,17 @@
     { once: true },
   );
 
+  // The pointer can be previewing a different link from the one opened
+  // with Enter, or the next preview may still be loading.
+  window.addEventListener("pageswap", (event) => {
+    if (!event.viewTransition) return;
+    const frame = hero.querySelector(".preview.ready");
+    if (frame) {
+      frame.style.viewTransitionName =
+        frame.src === event.activation?.entry?.url ? "" : "none";
+    }
+  });
+
   const opening = document.querySelector(".curtain").getAnimations();
   await Promise.allSettled(opening.map((animation) => animation.finished));
 
