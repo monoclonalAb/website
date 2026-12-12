@@ -202,35 +202,6 @@ body {
   bottom: var(--edge);
 }
 
-/* Keep the alphabet sharp above the preview. */
-nav.alphabet {
-  position: relative;
-  z-index: 1;
-}
-
-.preview {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100%;
-  pointer-events: none;
-  /* Fade the page and its tint together into the waves. */
-  background: color-mix(in srgb, var(--rule) 28%, transparent);
-  mask-image: radial-gradient(ellipse closest-side, #000 16%, transparent);
-  filter: blur(1.3px) contrast(0.32) brightness(1.4);
-  opacity: 0;
-}
-
-.preview.ready {
-  view-transition-name: home-preview;
-  opacity: 0.65;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .preview { transition: opacity 180ms ease-out; }
-  .preview.ready { transition-duration: 360ms; }
-}
-
 /*
  * Rows don't spread on hover or focus until the opening has finished. Then a
  * resting pointer eases the row open (280ms) instead of snapping: with no

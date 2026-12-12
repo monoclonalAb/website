@@ -162,14 +162,11 @@ html {
     view-transition-name: var(--date);
   }
 
-  :root {
-    --page-change: 480ms;
-  }
   ::view-transition {
     background: var(--paper);
   }
   ::view-transition-group(*) {
-    animation-duration: var(--page-change);
+    animation-duration: 480ms;
     animation-timing-function: cubic-bezier(0.65, 0, 0.22, 1);
   }
   ::view-transition-old(*),
@@ -183,7 +180,7 @@ html {
   /* Let the incoming heading pass below the outgoing word. */
   .main:not(:has(.article-header)) h1 { view-transition-class: heading; }
   ::view-transition-image-pair(.heading) {
-    animation: bow var(--page-change) cubic-bezier(0.4, 0, 0.2, 1);
+    animation: bow 480ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   /* On the way home keep the type dark until its dark panel returns. */
@@ -208,15 +205,9 @@ html {
   ::view-transition-old(*):only-child {
     animation: leave-page 200ms ease-in both;
   }
-  /* The afterimage stays behind the travelling words, then fades exactly
-     as the real page comes in. */
-  ::view-transition-old(home-preview):only-child,
   ::view-transition-new(root),
   ::view-transition-new(*):only-child {
-    animation: leave-page 220ms calc(var(--page-change) - 220ms) ease-in reverse both;
-  }
-  ::view-transition-old(home-preview):only-child {
-    animation-direction: normal;
+    animation: leave-page 220ms 260ms ease-in reverse both;
   }
 }
 
