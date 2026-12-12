@@ -279,6 +279,9 @@ page_start() {
     # a tall screen shows the page's few entries first, then jumps.
     if [[ $name == page-fit ]]; then
       js+="<script src=\"/js/$name.js\"></script>"$'\n'
+    elif [[ $name == preview ]]; then
+      # Home needs its pagereveal listener before the first paint, but after parsing.
+      js+="<script src=\"/js/$name.js\" defer blocking=\"render\"></script>"$'\n'
     else
       js+="<script src=\"/js/$name.js\" defer></script>"$'\n'
     fi

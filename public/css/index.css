@@ -16,6 +16,7 @@
 }
 
 .entries time {
+  justify-self: end;
   color: var(--muted);
   font-size: 14px;
   font-style: italic;
@@ -255,6 +256,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .entries time {
+    justify-self: start;
     text-align: left;
   }
   /* The date stacks above the title, so the rule runs down the whole entry. */
