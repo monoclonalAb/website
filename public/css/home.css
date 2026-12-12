@@ -202,6 +202,37 @@ body {
   bottom: var(--edge);
 }
 
+/* A reading page at 80% fills the light half. Fade the other letters
+   away too: the spread prefixes would be cut off at the split. */
+.preview {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 62.5%;
+  height: 125%;
+  transform: scale(0.8);
+  transform-origin: top left;
+  border: 0;
+  background: var(--paper);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .preview,
+  .alphabet .lower [aria-hidden] {
+    transition: opacity 180ms ease-in;
+  }
+}
+
+.preview,
+.hero:has(.preview.ready) .alphabet .lower [aria-hidden] {
+  opacity: 0;
+}
+
+.preview.ready {
+  opacity: 1;
+  transition-timing-function: ease-out;
+}
+
 /*
  * Rows don't spread on hover or focus until the opening has finished. Then a
  * resting pointer eases the row open (280ms) instead of snapping: with no
