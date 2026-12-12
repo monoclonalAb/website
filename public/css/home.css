@@ -202,8 +202,7 @@ body {
   bottom: var(--edge);
 }
 
-/* Let the destination show through the split, faintest behind the alphabet.
-   Only the page's opacity changes. Home keeps its colours and its waves. */
+/* Keep the alphabet sharp above the preview. */
 nav.alphabet {
   position: relative;
   z-index: 1;
@@ -215,12 +214,9 @@ nav.alphabet {
   width: 100vw;
   height: 100%;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 42% 73% at 50% 55%,
-    color-mix(in srgb, var(--rule) 50%, transparent),
-    transparent
-  );
-  mask-image: radial-gradient(ellipse 44% 54% at 54% 50%, #0005 12%, #000 87%);
+  /* Fade the page and its tint together into the waves. */
+  background: color-mix(in srgb, var(--rule) 28%, transparent);
+  mask-image: radial-gradient(ellipse closest-side, #000 16%, transparent);
   filter: blur(1.3px) contrast(0.45) brightness(1.15);
   opacity: 0;
 }
