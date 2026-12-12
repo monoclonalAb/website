@@ -52,8 +52,11 @@
       const page = frame.contentDocument;
       if (!page?.querySelector("main")) return show(null);
       page.documentElement.style.overflow = "hidden";
-      // The links themselves will fill these spaces during navigation.
-      for (const word of page.querySelectorAll(".nav, .main h1")) {
+      // Keep Home's split and waves. Leave room for its words to land.
+      page.documentElement.style.colorScheme = "normal";
+      page.body.style.background = "transparent";
+      for (const wave of page.querySelectorAll(".waves")) wave.hidden = true;
+      for (const word of page.querySelectorAll(".masthead, .main h1")) {
         word.style.visibility = "hidden";
       }
       pending = null;
