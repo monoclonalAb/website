@@ -38,7 +38,7 @@ body {
 
 .row {
   --tracking: 0em;
-  --duration: 280ms;
+  --duration: 180ms;
   --left-shift: calc(
     (var(--prefix-letters) + var(--half-gaps)) * var(--tracking)
   );
@@ -123,8 +123,8 @@ body {
 .suffix {
   letter-spacing: var(--tracking);
   transition:
-    letter-spacing var(--duration) cubic-bezier(0.22, 1, 0.36, 1),
-    transform var(--duration) cubic-bezier(0.22, 1, 0.36, 1);
+    letter-spacing var(--duration) ease-out,
+    transform var(--duration) ease-out;
 }
 
 .link:focus-visible {
@@ -221,7 +221,7 @@ body {
   0%,
   84.27% {
     --tracking: 0em;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    animation-timing-function: ease-out;
   }
   /* The release is the ease, so no transition runs on top of it. */
   0%,
@@ -244,6 +244,7 @@ body {
 @media (min-width: 600px) and (hover: hover) and (pointer: fine) {
   .row:has(.link:hover, .link:focus-visible) {
     --tracking: 0.15em;
+    --duration: 280ms;
   }
 }
 
