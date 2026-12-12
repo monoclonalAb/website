@@ -217,13 +217,13 @@ nav.alphabet {
   /* Fade the page and its tint together into the waves. */
   background: color-mix(in srgb, var(--rule) 28%, transparent);
   mask-image: radial-gradient(ellipse closest-side, #000 16%, transparent);
-  filter: blur(1.3px) contrast(0.45) brightness(1.15);
+  filter: blur(1.3px) contrast(0.32) brightness(1.4);
   opacity: 0;
 }
 
 .preview.ready {
   view-transition-name: home-preview;
-  opacity: 0.6;
+  opacity: 0.65;
 }
 
 @media (prefers-reduced-motion: no-preference) {
