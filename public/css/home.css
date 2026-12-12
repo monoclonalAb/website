@@ -38,7 +38,7 @@ body {
 
 .row {
   --tracking: 0em;
-  --duration: 280ms;
+  transition: --tracking 180ms ease-out;
   --left-shift: calc(
     (var(--prefix-letters) + var(--half-gaps)) * var(--tracking)
   );
@@ -122,9 +122,6 @@ body {
 .word,
 .suffix {
   letter-spacing: var(--tracking);
-  transition:
-    letter-spacing var(--duration) cubic-bezier(0.22, 1, 0.36, 1),
-    transform var(--duration) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .link:focus-visible {
@@ -202,31 +199,23 @@ body {
   bottom: var(--edge);
 }
 
-/*
- * Rows don't spread on hover or focus until the opening has finished. Then a
- * resting pointer eases the row open (280ms) instead of snapping: with no
- * closing keyframe, the hold ends on whatever hover asks for.
- */
+/* Animate one spacing value so the letters and their offsets stay together. */
 @property --tracking {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
+/* Hold through the curtain, then ease to the current hover state. */
 .row {
   animation: hold-still 1780ms;
 }
 
 @keyframes hold-still {
   0%,
-  84.27% {
+  84.27% { /* 1500ms of 1780ms */
     --tracking: 0em;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  /* The release is the ease, so no transition runs on top of it. */
-  0%,
-  100% {
-    --duration: 0ms;
+    animation-timing-function: ease-out;
   }
 }
 
@@ -244,15 +233,13 @@ body {
 @media (min-width: 600px) and (hover: hover) and (pointer: fine) {
   .row:has(.link:hover, .link:focus-visible) {
     --tracking: 0.15em;
+    transition-duration: 280ms;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .upper-text,
-  .prefix-text,
-  .word,
-  .suffix {
-    transition: none;
+  .row {
+    transition-property: none;
   }
 }
 
