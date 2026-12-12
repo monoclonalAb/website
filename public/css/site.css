@@ -134,8 +134,93 @@ html {
   @view-transition {
     navigation: auto;
   }
-  ::view-transition-group(root) {
-    animation-duration: 150ms;
+  /* Each word has one place: in the alphabet, the masthead or the heading. */
+  :is(.alphabet, .nav) a[href="/about"] { view-transition-name: about; }
+  :is(.alphabet, .nav) a[href="/blog"] { view-transition-name: blog; }
+  :is(.alphabet, .nav) a[href="/contents"] { view-transition-name: contents; }
+  :is(.alphabet, .nav) a[href="/changelog"] { view-transition-name: changelog; }
+  .page:not(:has(.article-header)) .nav a[aria-current] {
+    view-transition-name: none;
+  }
+  .directory a[href="/books"] { view-transition-name: books; }
+  .directory a[href="/friends"] { view-transition-name: friends; }
+  .directory a[href="/leetcode"] { view-transition-name: leetcode; }
+  .masthead { view-transition-name: masthead; }
+  .waves[data-side="left"] { view-transition-name: wave-left; }
+  .waves[data-side="right"] { view-transition-name: wave-right; }
+  .hero:has(.preview.ready) .waves[data-side="left"] {
+    view-transition-name: none;
+  }
+
+  /* Capture the type, not the full column or the link's padded tap target. */
+  .main h1,
+  .entries h2 a span {
+    display: block;
+    width: fit-content;
+    view-transition-name: var(--heading);
+  }
+  .article-header time,
+  .entries time {
+    display: inline-block;
+    view-transition-name: var(--date);
+  }
+
+  ::view-transition {
+    background: var(--paper);
+  }
+  ::view-transition-group(*) {
+    animation-duration: 480ms;
+    animation-timing-function: cubic-bezier(0.65, 0, 0.22, 1);
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    height: 100%;
+    object-fit: contain;
+    object-position: left center;
+    animation-timing-function: linear(0 26%, 1 44%);
+  }
+
+  /* Let the incoming heading pass below the outgoing word. */
+  .main:not(:has(.article-header)) h1 { view-transition-class: heading; }
+  ::view-transition-image-pair(.heading) {
+    animation: bow 480ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* On the way home keep the type dark until its dark panel returns. */
+  .alphabet .link { view-transition-class: home-link; }
+  ::view-transition-old(.home-link),
+  ::view-transition-new(.home-link) {
+    animation-timing-function: linear(0 56%, 1 74%);
+  }
+  ::view-transition-old(wave-left),
+  ::view-transition-new(wave-left),
+  ::view-transition-old(wave-right),
+  ::view-transition-new(wave-right) {
+    object-fit: none;
+  }
+  ::view-transition-old(wave-right),
+  ::view-transition-new(wave-right) {
+    object-position: right;
+  }
+
+  /* Clear away the two different bodies of text while the words travel. */
+  ::view-transition-old(root),
+  ::view-transition-old(*):only-child {
+    animation: leave-page 200ms ease-in both;
+  }
+  ::view-transition-new(root),
+  ::view-transition-new(*):only-child {
+    animation: leave-page 220ms 260ms ease-in reverse both;
+  }
+}
+
+@keyframes bow {
+  44% { translate: 0 28px; }
+}
+
+@keyframes leave-page {
+  to {
+    opacity: 0;
   }
 }
 

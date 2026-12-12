@@ -331,6 +331,7 @@ EOF
 # The masthead, then <main>, on every page but Home.
 #   $1 current   which masthead link is this page: about, blog, contents, changelog
 #   $2 classes   extra classes for <main>
+#   $3 heading   transition name shared with the link to this page
 reading_start() {
   local name nav=""
   for name in about blog contents changelog; do
@@ -351,7 +352,7 @@ reading_start() {
 $nav
     </nav>
   </header>
-  <main id="main" tabindex="-1" class="main${2:+ $2}">
+  <main id="main" tabindex="-1" class="main${2:+ $2}" style="--heading: $3">
 EOF
 }
 
@@ -635,10 +636,10 @@ $back
   fi
   {
     page_start "$title | Eric Zheng" "/$collection/$slug" "$description" "$css" "$js" "$title" "$date" "$picture" "$alt" "$data"
-    reading_start "$collection"
+    reading_start "$collection" "" "post-$collection-$slug"
     put <<EOF
 $back
-<header class="article-header">
+<header class="article-header" style="--date: date-$collection-$slug">
   <h1>$(esc "$title")</h1>
   <p class="meta"><time datetime="$date">$(long_date "$date")</time>$meta</p>
 $link
@@ -825,7 +826,7 @@ index_page() {
   [[ -d $dir ]] || mkdir -p "$dir"
   {
     page_start "$title | Eric Zheng" "$path" "$page_description" "$page_css" "$page_js$js"
-    reading_start "$page_nav" "$page_main"
+    reading_start "$page_nav" "$page_main" "${collection%%/*}"
     page_body "$source" list "$list"
     reading_end
   } >"$dir/index.html"
@@ -965,7 +966,8 @@ post_indexes() {
           start[i] = "  <li"
           title[i] = esc($4); summary = esc($5)
         }
-        rest[i] = "    <time datetime=\"" $3 "\">" long_date($3) "</time>\n    <div>\n      <h2><a href=\"/" c "/" $2 "\">" title[i] "</a></h2>\n"
+        start[i] = start[i] " style=\"--heading: post-" c "-" $2 "; --date: date-" c "-" $2 "\""
+        rest[i] = "    <time datetime=\"" $3 "\">" long_date($3) "</time>\n    <div>\n      <h2><a href=\"/" c "/" $2 "\"><span>" title[i] "</span></a></h2>\n"
         if (summary != "") rest[i] = rest[i] "      <p class=\"summary\">" summary "</p>\n"
         rest[i] = rest[i] "    </div>\n  </li>"
       }
@@ -1470,7 +1472,7 @@ static_pages() {
         page_body "$source"
       else
         page_start "$page_title | Eric Zheng" "$path" "$page_description" "$page_css" "$page_js"
-        reading_start "$page_nav" "$page_main"
+        reading_start "$page_nav" "$page_main" "$name"
         if [[ $name == about ]]; then
           [[ -f $work/photos.html ]] || photos >"$work/photos.html" # an update makes it first
           page_body "$source" photos "$work/photos.html"

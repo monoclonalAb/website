@@ -7,6 +7,18 @@
   const enabled = matchMedia(
     "screen and (min-width: 600px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)",
   );
+  // Land the masthead links on the open alphabet, not behind the curtain.
+  window.addEventListener(
+    "pagereveal",
+    (event) => {
+      if (!event.viewTransition) return;
+      for (const animation of hero.getAnimations({ subtree: true })) {
+        animation.finish();
+      }
+    },
+    { once: true },
+  );
+
   const opening = document.querySelector(".curtain").getAnimations();
   await Promise.allSettled(opening.map((animation) => animation.finished));
 

@@ -164,6 +164,13 @@ grep -E '^docs/exec-plans/(active|completed)/' <<<"$docs" | while IFS= read -r p
   fi
 done
 
+# The four words on Home must have a destination, not just a page fade.
+rules=$(tr -d '[:space:]' <public/css/site.css | tr '}' '\n')
+while IFS= read -r word; do
+  grep -Eq "href=\"/$word\".*view-transition-name:$word(;|$)" <<<"$rules" ||
+    fail public/css/site.css "Keep the shared transition name for $word (docs/design.md)."
+done < <(sed -nE 's|.*class="link" href="/([a-z]+)".*|\1|p' pages/index.html)
+
 if [[ -s $problems ]]; then
   printf "The docs don't match the repository:\n\n%s\n\n" "$(cat "$problems")" >&2
   exit 1
