@@ -202,31 +202,16 @@ body {
   bottom: var(--edge);
 }
 
-/*
- * Rows don't spread on hover or focus until the opening has finished. Then a
- * resting pointer eases the row open (280ms) instead of snapping: with no
- * closing keyframe, the hold ends on whatever hover asks for.
- */
-@property --tracking {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
+/* Hold the row until the curtain lifts. A pointer already on a link
+   then gets the same transition as one arriving later. */
 .row {
-  animation: hold-still 1780ms;
+  animation: hold-still 1500ms;
 }
 
 @keyframes hold-still {
-  0%,
-  84.27% {
+  from,
+  to {
     --tracking: 0em;
-    animation-timing-function: ease-out;
-  }
-  /* The release is the ease, so no transition runs on top of it. */
-  0%,
-  100% {
-    --duration: 0ms;
   }
 }
 
