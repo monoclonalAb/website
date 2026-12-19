@@ -186,7 +186,17 @@ async function answer(site, req) {
   if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405 });
   const file = find(site, url.pathname);
   const shown = file ?? join(site, "404.html");
-  const headers = { "Content-Type": TYPES[extname(shown)] ?? "application/octet-stream", "Cache-Control": "no-store" };
+  const { size, mtimeMs } = statSync(shown);
+  const ext = extname(shown);
+  const etag = `"${size}-${Math.trunc(mtimeMs)}"`;
+  const headers = {
+    "Content-Type": TYPES[ext] ?? "application/octet-stream",
+    "Cache-Control": ext === ".woff2" ? "public, max-age=31536000, immutable" : "no-cache",
+    ETag: etag,
+  };
+  if (file && req.headers["if-none-match"] === etag) {
+    return new Response(null, { status: 304, headers });
+  }
   return new Response(readFileSync(shown), { status: file ? 200 : 404, headers });
 }
 
