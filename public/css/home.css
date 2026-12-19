@@ -6,6 +6,7 @@
   --ink: #16171b;
   --muted: #666;
   --rule: #c8c5bc;
+  --wave-left: var(--rule);
   --accent: #d91620;
   --link: #7c4147;
   --selection: #ffd987;
@@ -18,13 +19,30 @@ body {
   background-color: #30312e;
 }
 
+/* Resolve both lengths to pixels before comparing them in atan2.
+   WebKit and Firefox don't reliably mix relative units there. */
+@property --letter-line {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --curtain-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 .hero {
   --letter-size: clamp(1.625rem, 8.205vw, 2rem);
-  --letter-line: calc(var(--letter-size) * 1.1);
+  --letter-line: 1lh;
+  /* Centre eight rows. Spend the spare height on margins, not a scroll. */
+  --curtain-height: max(100svh, calc(var(--letter-line) * 8.25));
+  container-type: inline-size;
   position: relative;
   display: grid;
   align-items: center;
-  min-height: max(100svh, calc(var(--letter-line) * 10));
+  min-height: var(--curtain-height);
   background: linear-gradient(to right, var(--paper) 50%, #30312e 50%);
   font-family: var(--font-sans);
   font-size: var(--letter-size);
@@ -32,13 +50,33 @@ body {
   line-height: 1.1;
 }
 
-.alphabet {
-  padding-block: var(--letter-line);
+/* The live waves fill each half. The static fallback stays in the gutters.
+   Show the undisturbed water before the name pushes it aside. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero .waves[data-animate] {
+    position: absolute;
+    width: 50%;
+    max-width: none;
+    animation: fill-page 300ms ease-out 750ms backwards;
+  }
+}
+
+/* With reduced motion, paint one full-width pond and leave it still. */
+.hero .waves[data-still] {
+  position: absolute;
+  width: 50%;
+  max-width: none;
+}
+.hero .waves[data-still]::before { display: none; }
+.hero .waves[data-still] canvas { display: block; }
+
+@keyframes fill-page {
+  from { opacity: 0; }
 }
 
 .row {
   --tracking: 0em;
-  --duration: 280ms;
+  transition: --tracking 180ms ease-out;
   --left-shift: calc(
     (var(--prefix-letters) + var(--half-gaps)) * var(--tracking)
   );
@@ -48,27 +86,119 @@ body {
   white-space: nowrap;
 }
 
+/* One uninterrupted curve per pass, shared with the letters it frees. */
+.cover,
+.lower {
+  --delay: 150ms;
+  --sweep: 600ms;
+  --x1: 0.5;
+  --x2: 0.54;
+}
+
+.curtain,
+.upper {
+  --delay: 780ms;
+  --sweep: 720ms;
+  --x1: 0.28;
+  --x2: 0.1;
+}
+
 .upper {
   color: var(--rule);
   text-align: right;
 }
 
 .upper-text,
-.prefix-text,
-.suffix {
-  display: inline-block;
-}
-
-.upper-text,
 .prefix-text {
+  display: inline-block;
   transform: translateX(calc(-1 * var(--left-shift)));
 }
 
+/* --line counts from the centre to the far edge of a folded line.
+   Release its letters as the red edge clears them. Start the sideways
+   pull while they are still separating, but clear of their neighbours. */
+.fold,
+.prefix,
+.suffix {
+  /* Read the curtain's cubic-bezier(x1, 0, x2, 1) backwards. Find t
+     from the line's height on the page, then read its time on the x-axis.
+     tan(atan2) divides lengths even in browsers without length division. */
+  --depth: calc(2 * var(--line) * tan(atan2(var(--letter-line), var(--curtain-height))));
+  --t: calc(0.5 + sin(asin(var(--depth)) / 3));
+  --u: calc(1 - var(--t));
+  --time: calc(
+    3 * var(--u) * var(--t) * (var(--u) * var(--x1) + var(--t) * var(--x2))
+    + pow(var(--t), 3)
+  );
+  --release: calc(var(--delay) + var(--time) * var(--sweep));
+  animation:
+    unfold 210ms var(--pull, cubic-bezier(0.46, 0, 0.2, 1)) var(--release) backwards,
+    slide 220ms cubic-bezier(0.35, 0, 0.2, 1) calc(var(--release) + 90ms) backwards;
+  pointer-events: none;
+}
+
+/* The last line off each curtain has to get out of the next one's way. */
+.row:first-child,
+.row:last-child {
+  --pull: cubic-bezier(0.2, 0.56, 0.25, 1);
+}
+
+@keyframes unfold {
+  from { translate: 0 var(--y, 0px); }
+}
+
+@keyframes slide {
+  from { transform: translateX(var(--x, 0px)); }
+}
+
+/* Reserve each word's full width so the links never move. The same
+   percentage clips the word and pushes its neighbour out of the way. */
+@property --closed {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+.insert {
+  position: relative;
+  display: inline-block;
+  --closed: 0%;
+  animation: make-room 320ms cubic-bezier(0.45, 0, 0.2, 1.18) var(--start) backwards;
+}
+
+@keyframes make-room {
+  from { --closed: 100%; }
+  to { --closed: 0%; }
+}
+
+.before,
+.suffix {
+  position: absolute;
+  top: 0;
+}
+
+/* The name's box can already be under the pointer when the curtain lifts.
+   Only its red letters count, not the M or O beside them. */
+.upper .insert { pointer-events: auto; }
+
+.before {
+  right: calc(100% - var(--closed));
+  pointer-events: none;
+}
+
+/* O already starts to the left of PQRSTU, not next to the split. */
+.before.fold {
+  right: 100%;
+}
+
 .accent {
+  display: inline-block;
   color: var(--accent);
+  clip-path: inset(0 0 0 calc(1.18 * var(--closed)));
 }
 
 .lower {
+  --start: calc(var(--delay) + var(--sweep));
   color: #666;
 }
 
@@ -98,23 +228,42 @@ body {
   clip-path: inset(-1em -100vw -1em 0);
 }
 
+/* Hit-test the clipped word, not the invisible width guide. Each
+   visible letter works while the left curtain is still lifting. */
 .link {
+  pointer-events: none;
   color: var(--paper);
   text-decoration: none;
 }
 
 .word {
+  pointer-events: auto;
   position: absolute;
   top: 0;
   left: 50%;
   width: max-content;
+  clip-path: inset(0 calc(1.18 * var(--closed)) 0 0);
   /* CSS tracking includes a trailing space: exclude it from visual centring. */
   transform: translateX(calc(-50% + var(--tracking) / 2));
 }
 
+/* Echo the curtain's red edge in the letters. The band narrows to
+   nothing as the four words finish their left-to-right reveal. */
+@supports (background-clip: text) {
+  .word {
+    background-image: linear-gradient(
+      to left,
+      var(--accent) calc(1.35 * var(--closed)),
+      var(--paper) calc(1.6 * var(--closed))
+    );
+    background-clip: text;
+    color: transparent;
+  }
+}
+
 .suffix {
+  left: calc(100% - var(--closed));
   transform: translateX(calc((var(--half-gaps) + 1) * var(--tracking)));
-  pointer-events: none;
 }
 
 .upper-text,
@@ -122,20 +271,26 @@ body {
 .word,
 .suffix {
   letter-spacing: var(--tracking);
-  transition:
-    letter-spacing var(--duration) cubic-bezier(0.22, 1, 0.36, 1),
-    transform var(--duration) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Follow the first letter, not the fixed link box. Keep the ez._ mark
+   even when the water is still, hidden or unavailable. */
 .link:focus-visible {
-  outline-color: var(--paper);
-  outline-offset: 2px;
+  outline: none;
+}
+
+.link:focus-visible .word::after {
+  content: "";
+  position: absolute;
+  left: 0.04em;
+  bottom: 0.075em;
+  width: 0.48em;
+  border-bottom: max(3px, 0.055em) solid #f0434a;
 }
 
 /*
- * The opening, after the first ericzheng.nz (Paper: "Home intro"). The cover
- * is the plain alphabet in grey; a dark curtain falls through it, top down.
- * After a beat, the curtain's left half lifts, bottom up, to show the name.
+ * The opening (Paper: "Home intro · Folding the alphabet"). The links open in
+ * the wake of the falling curtain. The name opens as the left half lifts.
  * Each moving edge is a 2px red line.
  *
  * --edge is how far the edge has moved, and drives both the clip and its line.
@@ -162,6 +317,12 @@ body {
   user-select: none;
   /* Until the edge sets off, its line waits just outside the box, hidden. */
   --edge: -2px;
+  animation: move-edge var(--sweep) cubic-bezier(var(--x1), 0, var(--x2), 1) var(--delay) forwards;
+}
+
+@keyframes move-edge {
+  from { --edge: 0%; }
+  to { --edge: 100%; }
 }
 
 .cover::before,
@@ -176,11 +337,21 @@ body {
 .cover {
   background: var(--paper);
   clip-path: inset(var(--edge) 0 0 0);
-  animation: move-edge 600ms cubic-bezier(0.65, 0, 0.35, 1) 150ms forwards;
 }
 
-.cover .row * {
+.plain {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: calc(6 * var(--letter-line));
   color: #666;
+}
+
+.plain :first-child {
+  text-align: right;
+}
+
+.plain span + span {
+  padding-top: calc(3 * var(--letter-line));
 }
 
 .cover::before {
@@ -191,52 +362,57 @@ body {
 .curtain {
   background: #30312e;
   clip-path: inset(0 calc(50% - 1px) var(--edge) 0);
-  animation: move-edge 600ms cubic-bezier(0.22, 1, 0.36, 1) 900ms forwards;
-}
-
-.curtain .row * {
-  color: #666;
 }
 
 .curtain::before {
   bottom: var(--edge);
 }
 
-/*
- * Rows don't spread on hover or focus until the opening has finished. Then a
- * resting pointer eases the row open (280ms) instead of snapping: with no
- * closing keyframe, the hold ends on whatever hover asks for.
- */
+/* The small koi follow the type scale and never take a hover or click. */
+.aquarium {
+  position: absolute;
+  left: calc(50% - 6.5em);
+  top: calc(50% - 2.75em);
+  width: 13.5em;
+  height: 6.6em;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .alphabet .upper { transition: color 360ms; }
+  .hero.swimming .upper { color: transparent; }
+  .alphabet .lower [aria-hidden] { transition: opacity 360ms; }
+  .hero.swimming .lower [aria-hidden] { opacity: 0; }
+}
+
+/* A reader tabbing in early should see the link and its underscore. */
+.hero:focus-within .cover,
+.hero:focus-within .curtain {
+  visibility: hidden;
+}
+
+.alphabet:focus-within :is(.fold, .prefix, .suffix, .insert) {
+  animation-delay: -1s;
+}
+
+/* Animate one spacing value so the letters and their offsets stay together. */
 @property --tracking {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
+/* Hold through the curtain, then ease to the current hover state. */
 .row {
   animation: hold-still 1780ms;
 }
 
 @keyframes hold-still {
   0%,
-  84.27% {
+  84.27% { /* 1500ms of 1780ms */
     --tracking: 0em;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  /* The release is the ease, so no transition runs on top of it. */
-  0%,
-  100% {
-    --duration: 0ms;
-  }
-}
-
-/* The cover's edge falls from the top; the curtain's lifts from the bottom. */
-@keyframes move-edge {
-  from {
-    --edge: 0%;
-  }
-  to {
-    --edge: 100%;
+    animation-timing-function: ease-out;
   }
 }
 
@@ -244,15 +420,13 @@ body {
 @media (min-width: 600px) and (hover: hover) and (pointer: fine) {
   .row:has(.link:hover, .link:focus-visible) {
     --tracking: 0.15em;
+    transition-duration: 280ms;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .upper-text,
-  .prefix-text,
-  .word,
-  .suffix {
-    transition: none;
+  .row {
+    transition-property: none;
   }
 }
 
@@ -261,13 +435,81 @@ body {
   .curtain {
     display: none;
   }
-  .row {
+  .word {
+    background: none;
+    color: inherit;
+  }
+  .row,
+  .insert,
+  .fold,
+  .prefix,
+  .suffix {
     animation: none;
   }
 }
 
 @media (min-width: 600px) {
   .hero {
-    --letter-size: clamp(2rem, 5.556vw, 5rem);
+    --letter-size: clamp(2rem, min(5.556vw, 10.5svh), 5rem);
   }
+}
+
+@media (max-width: 599px) and (pointer: coarse) {
+  .hero { line-height: max(1.1em, min(10svh, 44px)); }
+}
+
+/* Without colour the filler is indistinguishable from the name. */
+@media (forced-colors: active) {
+  .upper, .lower [aria-hidden] { visibility: hidden; }
+  .accent { visibility: visible; }
+  .word { text-decoration: underline; }
+}
+
+/* The longest resting half needs 5.625em. At larger text settings,
+   let the name and native links wrap instead of shrinking the type. */
+@container (width < 11.5em) {
+  .cover, .curtain, .hero .waves, .aquarium, .upper,
+  .lower > [aria-hidden], .suffix, .measure, .row:not(:has(.link)) {
+    display: none;
+  }
+  .hero h1, .alphabet {
+    background: var(--paper);
+    text-align: center;
+    overflow-wrap: anywhere;
+    padding-inline: 0.25em;
+  }
+  .hero h1 {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+    white-space: normal;
+    font: inherit;
+    color: var(--accent);
+    align-self: stretch;
+    align-content: end;
+    padding-block: 0.5em;
+  }
+  .alphabet {
+    align-self: stretch;
+    padding-bottom: 0.5em;
+  }
+  .row, .insert, .link, .word {
+    display: block;
+    animation: none;
+    position: static;
+    height: auto;
+    white-space: normal;
+  }
+  .word {
+    background: none;
+    color: var(--link);
+    text-decoration: underline;
+    transform: none;
+    width: auto;
+    letter-spacing: normal;
+    padding-block: 0.15em;
+  }
+  .link:focus-visible { outline: 3px solid currentColor; }
+  .link:focus-visible .word::after { content: none; }
 }

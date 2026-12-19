@@ -271,6 +271,8 @@ page_start() {
   alt=$(esc "$alt")
   # The site's own preview is 1200 by 630; a post's own picture can be any size.
   [[ -n ${8:-} ]] || size=$'<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'
+  # Chrome can decide whether to animate the page change before applying
+  # site.css. Put just the opt-in before the first external stylesheet.
   css=""
   for name in site $4; do css+="<link rel=\"stylesheet\" href=\"/css/$name.css\">"$'\n'; done
   js=""
@@ -279,6 +281,10 @@ page_start() {
     # a tall screen shows the page's few entries first, then jumps.
     if [[ $name == page-fit ]]; then
       js+="<script src=\"/js/$name.js\"></script>"$'\n'
+    elif [[ $name == waves || $name == preview ]]; then
+      # waves.js paints the live canvas and Home's preview.js registers its
+      # pagereveal listener; both must run before first paint and View Transition capture.
+      js+="<script src=\"/js/$name.js\" defer blocking=\"render\"></script>"$'\n'
     else
       js+="<script src=\"/js/$name.js\" defer></script>"$'\n'
     fi
@@ -324,6 +330,8 @@ EOF
 <link rel="preload" href="/fonts/helvetica/Helvetica-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/helvetica/Helvetica.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/fira-code/FiraCode-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="/js/koi.js">
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
 $css$js${10:-}</head>
 EOF
 }
@@ -331,6 +339,7 @@ EOF
 # The masthead, then <main>, on every page but Home.
 #   $1 current   which masthead link is this page: about, blog, contents, changelog
 #   $2 classes   extra classes for <main>
+#   $3 heading   transition name shared with the link to this page
 reading_start() {
   local name nav=""
   for name in about blog contents changelog; do
@@ -351,7 +360,7 @@ reading_start() {
 $nav
     </nav>
   </header>
-  <main id="main" tabindex="-1" class="main${2:+ $2}">
+  <main id="main" tabindex="-1" class="main${2:+ $2}" style="--heading: $3">
 EOF
 }
 
@@ -365,6 +374,7 @@ reading_end() {
       <a href="https://www.linkedin.com/in/eric-zheng-nz/" aria-label="LinkedIn" target="_blank"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854zm4.943 12.248V6.169H2.542v7.225zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248S2.4 3.226 2.4 3.934c0 .694.521 1.248 1.327 1.248zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016l.016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225z"/></svg></a>
       <a href="https://www.strava.com/athletes/130332761" aria-label="Strava" target="_blank"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169"/></svg></a>
     </div>
+    <label class="still-water" hidden><input type="checkbox" autocomplete="off"> still water</label>
     <a href="#top">back to top ↑</a>
   </footer>
   <div class="waves" data-side="right" aria-hidden="true"><canvas></canvas></div>
@@ -635,10 +645,10 @@ $back
   fi
   {
     page_start "$title | Eric Zheng" "/$collection/$slug" "$description" "$css" "$js" "$title" "$date" "$picture" "$alt" "$data"
-    reading_start "$collection"
+    reading_start "$collection" "" "post-$collection-$slug"
     put <<EOF
 $back
-<header class="article-header">
+<header class="article-header" style="--date: date-$collection-$slug">
   <h1>$(esc "$title")</h1>
   <p class="meta"><time datetime="$date">$(long_date "$date")</time>$meta</p>
 $link
@@ -825,7 +835,7 @@ index_page() {
   [[ -d $dir ]] || mkdir -p "$dir"
   {
     page_start "$title | Eric Zheng" "$path" "$page_description" "$page_css" "$page_js$js"
-    reading_start "$page_nav" "$page_main"
+    reading_start "$page_nav" "$page_main" "${collection%%/*}"
     page_body "$source" list "$list"
     reading_end
   } >"$dir/index.html"
@@ -965,7 +975,8 @@ post_indexes() {
           start[i] = "  <li"
           title[i] = esc($4); summary = esc($5)
         }
-        rest[i] = "    <time datetime=\"" $3 "\">" long_date($3) "</time>\n    <div>\n      <h2><a href=\"/" c "/" $2 "\">" title[i] "</a></h2>\n"
+        start[i] = start[i] " style=\"--heading: post-" c "-" $2 "; --date: date-" c "-" $2 "\""
+        rest[i] = "    <time datetime=\"" $3 "\">" long_date($3) "</time>\n    <div>\n      <h2><a href=\"/" c "/" $2 "\"><span>" title[i] "</span></a></h2>\n"
         if (summary != "") rest[i] = rest[i] "      <p class=\"summary\">" summary "</p>\n"
         rest[i] = rest[i] "    </div>\n  </li>"
       }
@@ -1164,7 +1175,7 @@ book_line() { # n slug date title author width height small_height
       <h2><button type="button" commandfor="$id" command="show-modal" aria-haspopup="dialog">$(esc "$4")</button></h2>
       <span class="author">$(esc "$5")</span>$mark
     </div>
-    <img class="peek" src="/books/240/$2.jpg" width="240" height="$8" alt="" loading="lazy" decoding="async">
+    <img class="peek" src="/books/240/$2.jpg" width="240" height="$8" alt="" fetchpriority="low" decoding="async">
   </li>
 EOF
 }
@@ -1279,9 +1290,10 @@ spread() {
 }
 
 # One <img> of a photo, with its smaller copies for the browser to choose from.
-photo_img() { # file width height alt sizes
-  printf '<img src="/photos/%s" srcset="/photos/320/%s 320w, /photos/640/%s 640w, /photos/%s %sw" sizes="%s" width="%s" height="%s" alt="%s" loading="lazy" decoding="async">' \
-    "$1" "$1" "$1" "$1" "$2" "$5" "$2" "$3" "$4"
+photo_img() { # file width height alt sizes [load_attr]
+  local load=${6-loading="lazy"}
+  printf '<img src="/photos/%s" srcset="/photos/320/%s 320w, /photos/640/%s 640w, /photos/%s %sw" sizes="%s" width="%s" height="%s" alt="%s"%s decoding="async">' \
+    "$1" "$1" "$1" "$1" "$2" "$5" "$2" "$3" "$4" "${load:+ $load}"
 }
 
 # The About portrait, with the next three photos fanned behind it, and the
@@ -1342,7 +1354,7 @@ photos() {
 
   if ((n == 1)); then
     echo '  <figure class="portrait">'
-    echo "    $(photo_img "${files[0]}" "${widths[0]}" "${heights[0]}" "${alts[0]}" "$portrait_sizes")"
+    echo "    $(photo_img "${files[0]}" "${widths[0]}" "${heights[0]}" "${alts[0]}" "$portrait_sizes" "")"
     printf '    <figcaption>%s</figcaption>\n' "$(cat "$work/caption.1" 2>/dev/null)"
     echo '  </figure>'
     return
@@ -1353,9 +1365,9 @@ photos() {
   echo '    <button type="button" class="fan" commandfor="photos" command="show-modal" aria-haspopup="dialog" aria-describedby="photos-hint">'
   for ((j = (items > 3 ? 3 : items - 1); j >= 1; j--)); do
     i=${starts[j]}
-    echo "      $(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "" "$portrait_sizes")"
+    echo "      $(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "" "$portrait_sizes" "")"
   done
-  echo "      $(photo_img "${files[0]}" "${widths[0]}" "${heights[0]}" "${alts[0]}" "$portrait_sizes")"
+  echo "      $(photo_img "${files[0]}" "${widths[0]}" "${heights[0]}" "${alts[0]}" "$portrait_sizes" "")"
   echo '    </button>'
   echo '    <figcaption id="photos-hint">click to see more photos</figcaption>'
   echo '  </figure>'
@@ -1377,7 +1389,7 @@ photos() {
       photo_caption "$i" ""
       echo "      <div class=\"item\" style=\"--i: $j; --ratio: $ratio; $lie\">"
       echo "        <input type=\"radio\" name=\"photo\" id=\"photo-$i\" class=\"radio\"$described>"
-      echo "        <label for=\"photo-$i\" class=\"$print_class\">$(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "${alts[i]}" "$print_sizes")</label>"
+      echo "        <label for=\"photo-$i\" class=\"$print_class\">$(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "${alts[i]}" "$print_sizes" 'fetchpriority="low"')</label>"
       photo_focus "$i" "        "
       echo '      </div>'
       continue
@@ -1393,9 +1405,9 @@ photos() {
     echo "        <input type=\"radio\" name=\"photo\" id=\"stack-$j\" class=\"radio\"$described>"
     echo "        <label for=\"stack-$j\" class=\"$print_class\">"
     for ((k = (end - i > 3 ? i + 2 : end - 1); k > i; k--)); do
-      echo "          $(photo_img "${files[k]}" "${widths[k]}" "${heights[k]}" "" "$print_sizes")"
+      echo "          $(photo_img "${files[k]}" "${widths[k]}" "${heights[k]}" "" "$print_sizes" 'fetchpriority="low"')"
     done
-    echo "          $(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "${alts[i]}" "$print_sizes")"
+    echo "          $(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "${alts[i]}" "$print_sizes" 'fetchpriority="low"')"
     echo '        </label>'
     echo '        <div class="spread">'
     echo '          <!-- Bare paper folds the photos back up, or puts a picked one back. -->'
@@ -1408,7 +1420,7 @@ photos() {
       # --k: where it lies in the fan, from -1 to 1 for three photos.
       echo "            <div class=\"photo\" style=\"--k: $(awk -v k=$((2 * (k - i) - (end - i - 1))) 'BEGIN { print k / 2 }'); --ratio: $ratio\">"
       echo "              <input type=\"radio\" name=\"photo\" id=\"photo-$k\" class=\"radio\"$described>"
-      echo "              <label for=\"photo-$k\" class=\"card\">$(photo_img "${files[k]}" "${widths[k]}" "${heights[k]}" "${alts[k]}" "$print_sizes")</label>"
+      echo "              <label for=\"photo-$k\" class=\"card\">$(photo_img "${files[k]}" "${widths[k]}" "${heights[k]}" "${alts[k]}" "$print_sizes" 'fetchpriority="low"')</label>"
       photo_focus "$k" "              "
       echo '            </div>'
     done
@@ -1470,7 +1482,7 @@ static_pages() {
         page_body "$source"
       else
         page_start "$page_title | Eric Zheng" "$path" "$page_description" "$page_css" "$page_js"
-        reading_start "$page_nav" "$page_main"
+        reading_start "$page_nav" "$page_main" "$name"
         if [[ $name == about ]]; then
           [[ -f $work/photos.html ]] || photos >"$work/photos.html" # an update makes it first
           page_body "$source" photos "$work/photos.html"

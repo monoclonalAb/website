@@ -130,6 +130,108 @@ html {
   scrollbar-gutter: stable;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  /* The opt-in lives in build.sh, before the stylesheets. */
+  /* Each word has one place: in the alphabet, the masthead or the heading. */
+  :is(.alphabet, .nav) a[href="/about"] { view-transition-name: about; }
+  :is(.alphabet, .nav) a[href="/blog"] { view-transition-name: blog; }
+  :is(.alphabet, .nav) a[href="/contents"] { view-transition-name: contents; }
+  :is(.alphabet, .nav) a[href="/changelog"] { view-transition-name: changelog; }
+  .page:not(:has(.article-header)) .nav a[aria-current] {
+    view-transition-name: none;
+  }
+  .directory a[href="/books"] { view-transition-name: books; }
+  .directory a[href="/friends"] { view-transition-name: friends; }
+  .directory a[href="/leetcode"] { view-transition-name: leetcode; }
+  .masthead { view-transition-name: masthead; }
+  .waves[data-side="left"] { view-transition-name: wave-left; }
+  .waves[data-side="right"] { view-transition-name: wave-right; }
+
+  /* Capture the type, not the full column or the link's padded tap target. */
+  .main h1,
+  .entries h2 a span {
+    display: block;
+    width: fit-content;
+    view-transition-name: var(--heading);
+  }
+  .article-header time,
+  .entries time {
+    display: inline-block;
+    view-transition-name: var(--date);
+  }
+
+  ::view-transition {
+    background: var(--paper);
+  }
+  ::view-transition-group(*) {
+    animation-duration: 480ms;
+    animation-timing-function: cubic-bezier(0.65, 0, 0.22, 1);
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    height: 100%;
+    object-fit: contain;
+    object-position: left center;
+    animation-timing-function: linear(0 26%, 1 44%);
+  }
+
+  /* Let the incoming heading pass below the outgoing word. */
+  .main:not(:has(.article-header)) h1 { view-transition-class: heading; }
+  ::view-transition-image-pair(.heading) {
+    animation: bow 480ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* On the way home keep the type dark until its dark panel returns. */
+  .alphabet .link { view-transition-class: home-link; }
+  ::view-transition-old(.home-link),
+  ::view-transition-new(.home-link) {
+    animation-timing-function: linear(0 56%, 1 74%);
+  }
+
+  /* Only the incoming canvas is live. Reveal it inside the moving gutters
+     without holding a frozen snapshot over it as the words trade places. */
+  ::view-transition-group(wave-left),
+  ::view-transition-group(wave-right) {
+    overflow: clip;
+  }
+  /* Home's pale characters need contrast before the dark half returns. */
+  :root:has(.hero)::view-transition-group(wave-right) {
+    mix-blend-mode: difference;
+  }
+  ::view-transition-old(wave-left),
+  ::view-transition-old(wave-right) {
+    display: none;
+  }
+  ::view-transition-new(wave-left),
+  ::view-transition-new(wave-right) {
+    animation: none;
+    object-fit: none;
+  }
+  ::view-transition-new(wave-right) {
+    object-position: right;
+  }
+
+  /* Clear away the two different bodies of text while the words travel. */
+  ::view-transition-old(root),
+  ::view-transition-old(*):only-child {
+    animation: leave-page 200ms ease-in both;
+  }
+  ::view-transition-new(root),
+  ::view-transition-new(*):only-child {
+    animation: leave-page 220ms 260ms ease-in reverse both;
+  }
+}
+
+@keyframes bow {
+  44% { translate: 0 28px; }
+}
+
+@keyframes leave-page {
+  to {
+    opacity: 0;
+  }
+}
+
 /* Base */
 body {
   background: var(--paper);
@@ -216,6 +318,20 @@ pre {
   min-height: 100svh;
   margin-inline: auto;
   padding-block: 64px 40px;
+}
+
+/* Trigger Helvetica 400 decoding at the top of the document, before waves.js
+   builds its glyph atlas, so the first frame never draws in Arial and swaps. */
+.page::before {
+  content: ".";
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  font-family: var(--font-sans);
+  font-weight: 400;
 }
 
 .skip {
@@ -307,6 +423,7 @@ pre {
 /* Footer */
 .footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
@@ -316,6 +433,26 @@ pre {
   font-size: 15px;
   font-weight: 500;
   line-height: 36px;
+}
+
+.still-water {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.still-water input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+@media (max-width: 389px) {
+  .still-water { order: 1; }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active), print {
+  .still-water { display: none; }
 }
 
 .profiles {
@@ -373,12 +510,12 @@ pre {
   --wave-unread: var(--rule);
   --wave-read: var(--ink);
   --wave-progress: 0%;
-  --wave-expansive: 0;
   position: fixed;
   inset: 0 0 0 auto;
   z-index: 0;
-  /* Compact gutters stay 24px; the wider desktop treatment is below. */
-  width: clamp(14px, calc((100vw - 720px) / 2 - 140px), 220px);
+  /* Fill the margins of the 720px column, leaving room for the photo fan. */
+  width: max(14px, calc((100% - 720px) / 2 - 48px));
+  max-width: 360px; /* Don't stretch the still on wide screens. */
   pointer-events: none;
   user-select: none;
   font-family: var(--font-sans);
@@ -428,16 +565,24 @@ pre {
   display: none;
   width: 100%;
   height: 100%;
+  contain: strict;
 }
 
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  /* The still is stretched to the gutter; don't flash it before the canvas starts. */
-  .waves:not([data-animate])::before {
+  /* The still is stretched to the gutter; don't flash it before the canvas starts,
+     and keep the full gutter width before waves.js sets data-animate. */
+  .waves:not([data-animate], [data-fallback])::before {
     display: none;
+  }
+  .page .waves:not([data-animate="false"], [data-fallback]) {
+    max-width: none;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .page .waves[data-animate="true"] {
+    max-width: none;
+  }
   .waves[data-animate="true"]::before {
     display: none;
   }
@@ -453,7 +598,7 @@ pre {
   }
 }
 
-@media (max-width: 1071px) {
+@media (max-width: 919px) {
   .waves::before {
     mask-image: url("/waves/mobile.png");
   }
@@ -462,16 +607,12 @@ pre {
   }
 }
 
-@media (min-width: 1200px) {
-  .waves {
-    --wave-expansive: 1;
-    width: min(360px, calc((100vw - 720px) / 2 - 64px));
-  }
+@media (min-width: 600px) {
   .waves[data-opening] {
     /* At most 204px, and always clear of the fully expanded changelog row. */
     max-width: min(
       204px,
-      calc(50vw - 6.25 * clamp(2rem, 5.556vw, 5rem) - 16px)
+      calc(50vw - 6.25 * var(--letter-size) - 16px)
     );
   }
 }
