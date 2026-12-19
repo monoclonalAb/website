@@ -77,6 +77,7 @@ Steps:
 - [x] (2026-10-26 14:30) Eric found the "↓" on a post's top line looked odd: the link's underline cut across the arrow's tip. The arrow now stays in the link's colour but outside its underline (`public/css/subscribe.css`, `docs/design.md`, Paper board D).
 - [x] (2026-10-26 14:10) 6. `make check` covers `api/_shared.mjs` and `api/subscribe.mjs`.
 - [x] (2026-10-26 14:10) 7. Docs: AGENTS.md, ARCHITECTURE.md, `docs/writing.md`, `docs/design.md`, the Makefile and `scripts/serve.sh`.
+- [x] (2026-12-19 14:05) Resend's records are in ericzheng.nz's DNS: DKIM at resend._domainkey, SPF and MX on send, and DMARC (checked with dig). The sign-up form is on the live /blog.
 - [ ] 8. Eric sets up Resend, tries the whole loop with PREVIEW=1 (sign up on `make serve` or a preview, confirm, announce, unsubscribe), checks the email in Gmail and Apple Mail, then merges and announces the next post.
 
 ## Decision log
@@ -103,4 +104,8 @@ Steps:
 
 ## Outcome
 
-Not finished.
+Shipped (#18, 26 October 2026): the sign-up on /blog and at the end of each post, `api/subscribe.mjs` with `api/_shared.mjs`, the four pages, the two emails in `emails/`, `make announce`, and `make subscribers` (f91b723). On 19 December the sign-up was on the live /blog, and Resend's DNS records were in place.
+
+Not recorded here: Resend showing the domain as verified, Eric's run of the whole loop with `PREVIEW=1`, and the first post announced. The four pages and "confirm your email" shipped with the words drafted on board P and E3b, and the comment form has no opt-in. Eric's word on either was never written down.
+
+Next: if no post has gone out yet, try the loop with `PREVIEW=1` as step 8 says, then announce the next post. Closed in a doc audit on 19 December 2026, untouched since 26 October.

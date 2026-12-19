@@ -131,7 +131,7 @@ Steps:
   - `make serve`'s server on a spare port (Eric's own was on 4000): pages, the 404 page, paths that try to leave `out/`, a send and a bad send.
   - Once against the real database: a read of `preview:comments:group-theory` (two approved test comments), and a send under a throwaway prefix, which was then deleted.
 - [x] (2026-10-25 23:09) 12b. Pushed as 4705b32, with Eric's permission; its preview deployment succeeded. On the preview, Eric saw the earlier test comments load, then sent one. It reached `preview:pending` in compact JSON, the JavaScript function's format (the Python one put spaces after colons), and `make comments PREVIEW=1` approved it, without its email.
-- [ ] 11. Working in production.
+- [x] (2026-12-19 14:05) 11. Working in production. On the live site, /api/comments answered with one approved comment each on what-is-your-goal-in-life and building-cppshell, so readers' comments have gone through from the form to the page.
 
 ## Decision log
 
@@ -179,4 +179,8 @@ Steps:
 
 ## Outcome
 
-Not finished yet.
+Shipped: comments under every blog post (PRs #16 and #17). A reader sends a plain form, `api/comments.mjs` keeps the comment in Upstash Redis until Eric approves it with `make comments`, and `public/js/comments.js` shows the approved ones. Since 29 October an email tells Eric when one comes in (#20). On 19 December two approved comments were live.
+
+Not done: nothing from the plan. Comments were on the birthday page for a day, and came off again (see the Decision log).
+
+Next: nothing planned. Closed in a doc audit on 19 December 2026.
