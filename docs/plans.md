@@ -47,6 +47,6 @@ Write for a reader who has only the repository and the plan. Name files by their
 
     What shipped, what didn't and why, and what to do next.
 
-Keep Progress true at every stopping point; split a half-done step into what's done and what's left. Record each decision, and why, as you make it. Write the Outcome when the work ends, then move the plan.
+Keep Progress true at every stopping point; split a half-done step into what's done and what's left. Record each decision, and why, as you make it. Write the Outcome when the work ends, then move the plan. Before you move it, copy any surprise a later agent would trip over (a tool's limit, a trap in a script) into AGENTS.md or the doc for that area, because nobody reads a finished plan before starting new work.
 
-`make docs` makes sure each plan has a Progress and a Decision log, that a plan whose steps are all ticked has left `docs/exec-plans/active/`, and that a completed plan has an Outcome.
+`make docs` makes sure each plan has a Progress and a Decision log, that a plan whose steps are all ticked has left `docs/exec-plans/active/`, and that a completed plan has an Outcome. It also fails on a path in backticks that doesn't exist yet and a make command that isn't in the `Makefile`, so in an active plan, write the files and commands the work will create without backticks until they exist.
