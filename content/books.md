@@ -1,3 +1,9 @@
+## The Fifth Science | exurb1a | 2026-12-19
+
+addy - they invented the fourth science already?? 
+
+the book definitely gets more read-able the further in you get. favourite one was "the caretaker" (they make good drinks)
+
 ## Meditations | Marcus Aurelius, translated by Gregory Hays | 2026-11-04
 
 this stoicism handbook singlehandedly lowered my resting heart rate by 12
