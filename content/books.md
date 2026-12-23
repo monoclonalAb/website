@@ -1,3 +1,7 @@
+## The Metamorphosis | Franz Kafka | 2026-12-20
+
+when people value you for only your output... don't turn me into a horrible vermin
+
 ## The Fifth Science | exurb1a | 2026-12-19
 
 addy - they invented the fourth science already?? 
