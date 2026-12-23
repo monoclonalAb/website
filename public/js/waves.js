@@ -1051,27 +1051,6 @@
     } catch { /* A missing or unreadable wake leaves the water still. */ }
   }
 
-  // Readers can use the still gutters without changing the OS setting
-  // or the opening on Home. Restore the tab's choice on cached pages too.
-  const still = document.querySelector(".still-water input");
-  if (still) {
-    const restore = () => {
-      try {
-        still.checked = sessionStorage.getItem("waves.still") === "1";
-      } catch { /* The checkbox still works on this page. */ }
-    };
-    restore();
-    window.addEventListener("pageshow", restore);
-    still.addEventListener("change", () => {
-      water.reset();
-      incoming.reset();
-      try {
-        if (still.checked) sessionStorage.setItem("waves.still", "1");
-        else sessionStorage.removeItem("waves.still");
-      } catch { /* Storage is optional. */ }
-    });
-  }
-
   /** Read-only native progress; animation changes glyphs, never scroll position. */
   function start(field) {
     const canvas = field.querySelector("canvas");
@@ -1678,7 +1657,7 @@
 
       // Measure the live canvas, not the narrower fallback still.
       const visible = !document.hidden && !forced.matches;
-      const enabled = visible && !still?.checked && !reducedMotion.matches;
+      const enabled = visible && !reducedMotion.matches;
       const frozen = visible && home && reducedMotion.matches;
       field.dataset.animate = String(enabled);
       field.toggleAttribute("data-still", frozen);
@@ -1796,8 +1775,6 @@
     document.addEventListener("visibilitychange", update);
     reducedMotion.addEventListener("change", update);
     forced.addEventListener("change", update);
-    still?.addEventListener("change", update);
-    if (still && leftSide) still.parentElement.hidden = false;
     darkScheme.addEventListener("change", readTheme);
     if (home && !leftSide) {
       // Reading pages never download the artwork. A missing module leaves

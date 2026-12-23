@@ -208,10 +208,8 @@ if grep -q 'block-clicks' public/css/home.css ||
 fi
 
 # 9. Pointer strokes leave a wake. The row itself sends the hover ripple.
-if grep -Fq 'halfWidth < 300' public/js/waves.js ||
-  ! grep -Fq 'class="still-water" hidden' build.sh ||
-  ! grep -Fq 'sessionStorage.getItem("waves.still")' public/js/waves.js; then
-  fail public/js/waves.js 'Grow the grid gradually and remember the reading-page stills in this tab (docs/design.md).'
+if grep -Fq 'halfWidth < 300' public/js/waves.js; then
+  fail public/js/waves.js 'Grow the grid gradually (docs/design.md).'
 fi
 if ! grep -q 'pointermove' public/js/waves.js || grep -Fq 'this.hover' public/js/waves.js; then
   fail public/js/waves.js 'Follow the pointer without a second push when it stops (docs/design.md).'

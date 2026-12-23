@@ -435,26 +435,6 @@ pre {
   line-height: 36px;
 }
 
-.still-water {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.still-water input {
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-@media (max-width: 389px) {
-  .still-water { order: 1; }
-}
-
-@media (prefers-reduced-motion: reduce), (forced-colors: active), print {
-  .still-water { display: none; }
-}
-
 .profiles {
   display: flex;
   gap: 16px;
