@@ -79,12 +79,12 @@
       const [previous, next] = nav.querySelectorAll(".end");
       previous.innerHTML =
         page > 1
-          ? `<a href="${href(page - 1)}" rel="prev"><span aria-hidden="true">←&nbsp;</span>previous</a>`
-          : '<span class="inactive" aria-hidden="true">←&nbsp;previous</span>';
+          ? `<a href="${href(page - 1)}" rel="prev">previous</a>`
+          : '<span class="inactive" aria-hidden="true">previous</span>';
       next.innerHTML =
         page < pages
-          ? `<a href="${href(page + 1)}" rel="next">next<span aria-hidden="true">&nbsp;→</span></a>`
-          : '<span class="inactive" aria-hidden="true">next&nbsp;→</span>';
+          ? `<a href="${href(page + 1)}" rel="next">next</a>`
+          : '<span class="inactive" aria-hidden="true">next</span>';
       input.placeholder = page;
       input.max = pages;
       input.style.setProperty("--digits", String(pages).length);

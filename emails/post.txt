@@ -4,7 +4,7 @@ blog: a new post from ericzheng.nz
 {{date}}
 {{summary}}
 
-read it → {{url}}
+read it {{url}}
 
 --
 you subscribed at ericzheng.nz · unsubscribe: {{unsubscribe}}

@@ -4,18 +4,13 @@
    before the comments. Paper page "Audit · New-post emails · sign-up and
    email", D and D2. */
 
-/* A post's top line: "← blog" at the left, "subscribe by email ↓" at the
-   right. */
+/* A post's top line: "back to blog" at the left, "subscribe by email" at
+   the right. */
 .meta-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 20px;
-}
-/* The arrow stays out of the underline, which would cut across its tip. An
-   inline block doesn't take its link's underline. */
-.meta-row a span {
-  display: inline-block;
 }
 
 /* /blog: folded away until the link opens it. Opening it leaves the page at
