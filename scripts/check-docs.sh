@@ -331,21 +331,6 @@ if ! grep -Fq 'markGrid(marks, columns, rows, spacing, pitchY)' public/js/waves.
   fail public/js/waves.js 'Replace characters on the shared ASCII grid. Keep one glyph per cell and one drawing pass (docs/design.md).'
 fi
 
-# Drift changes the ink of existing cells, never their screen coordinates.
-if grep -Eq 'getContext|requestAnimationFrame|fillText|drawImage|posArr' public/js/willow.js ||
-  ! grep -Fq 'this.wind?.step(c)' public/js/waves.js ||
-  ! grep -Fq 'willow.sample(index, column, row' public/js/waves.js; then
-  fail public/js/willow.js "Reflect the willow in Home's existing water grid and drawing pass (docs/design.md)."
-fi
-
-# The willow supplies ink, not a second, weaker ripple.
-if grep -Eq 'waveGlyphId|this\.glyph' public/js/willow.js ||
-  ! grep -Fq 'glyphId > waveGlyphId(cellInk, 0)' public/js/waves.js ||
-  ! grep -Fq 'waveGlyphId(mix(waterInk, willow.ink, reflection))' public/js/waves.js ||
-  ! grep -Fq 'mix(alpha, space * willow.coverage,' public/js/waves.js; then
-  fail public/js/waves.js "Keep the crest's heavy characters and reflect the willow in their brightness (docs/design.md)."
-fi
-
 # 10. The travelling koi share the waves' grid and clock. A visit ends with the tab.
 if grep -Eq 'Escape|\.quiet([^[:alnum:]_]|$)' public/js/waves.js public/js/koi.js; then
   fail public/js/waves.js 'Escape must not dismiss the koi or save a preference for the tab (docs/design.md).'

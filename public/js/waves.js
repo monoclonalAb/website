@@ -135,7 +135,6 @@
     lastStir = null;
     cells = null;
     pigment = null;
-    wind = null; // Only Home's shared surface receives wind, never a lettering pulse.
     time = 0;
 
     reset() {
@@ -147,8 +146,7 @@
     // During a lull, draw with the 12 Hz texture. The same fixed steps
     // still run between samples. A tap or tail stroke wakes both halves.
     needsFrame() {
-      if (this.pathHead < this.path.length || this.pigment) return true;
-      return this.wind ? this.lastStir !== null || this.wind.breezy : this.cells !== null;
+      return this.pathHead < this.path.length || this.pigment !== null || this.cells !== null;
     }
 
     // Push outwards like a fingertip, but along the whole word. Moving
@@ -211,7 +209,6 @@
       const impulse = push * spread / 2;
       const dragX = drag * dx / (steps * 65);
       const dragY = drag * dy / (steps * 65);
-      const pulling = this.wind && !origin && length > 0;
       const { stride, rowsTotal, vx, vy } = this.cells;
       const maxRow = rowsTotal - 1;
       const maxCol = stride - 1;
@@ -258,7 +255,6 @@
             const south = Math.exp(-(cx * cx + ((ry + 1) * aspect) ** 2) / spread);
             vx[i] += weight * dragX + (weight - east) * impulse;
             vy[i] += weight * dragY + (weight - south) * impulse / aspect;
-            if (pulling) this.wind.pull(this.cells, i, weight, dragX, dragY);
           }
         }
       }
@@ -266,7 +262,7 @@
 
     // Fixed timesteps keep the wake moving at the same speed on slow frames.
     advance(now, columns, rows, pitchX, pitchY, maxLag = 100) {
-      if (!this.wind && !this.needsFrame()) return null;
+      if (!this.needsFrame()) return null;
       if (!this.cells) {
         const stride = columns + PAD * 2;
         const rowsTotal = rows + PAD * 2;
@@ -366,7 +362,6 @@
             drift(dy, start, end, flow);
           }
         }
-        this.wind?.step(c);
         if (this.pigment && !this.pigment.step(c, this.time)) this.pigment = null;
       }
       c.alpha = clamp((now - this.time) / STEP);
@@ -375,11 +370,8 @@
         now - this.lastStir > WAKE_MS &&
         this.pathHead >= this.path.length
       ) {
-        if (!this.wind) {
-          this.reset();
-          return null;
-        }
-        this.lastStir = null;
+        this.reset();
+        return null;
       }
       return c;
     }
@@ -1070,7 +1062,6 @@
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
     const forced = window.matchMedia("(forced-colors: active)");
-    let willow = null;
 
     let frame = 0;
     let active = false;
@@ -1138,7 +1129,6 @@
         if (!unfolding || animationName !== "make-room" || !target.matches(source)) return;
         if (alphabet.matches(":focus-within") || !target.getAnimations().length) return;
         const rect = target.getBoundingClientRect();
-        willow?.opening(rect, left, top);
         // The four links open together. Each gets half the force of a name.
         pressType(rect.left, rect.right, rect.top + rect.height / 2, leftSide ? 2.5 : 1.25, performance.now());
       });
@@ -1431,12 +1421,6 @@
       const flash = clamp((800 - elapsed) / 350);
       const fade = clamp((PULSE_MS - elapsed) / 250);
       const startCol = PAD + (leftSide ? 0 : fullColumns * 2 - columns);
-      if (willow) {
-        // Keyboard focus or a page transition can skip all four link pulses.
-        if (willow.fold < 0 && !unfolding) willow.settled = true;
-        willow.fit(width, height, pitchY, columns, rows);
-        willow.frame(surface, swell, fade, frozen, sample);
-      }
 
       // Keep the water grid still as the divider moves. Only the ink changes.
       const split = home ? (width * splitValue) / 50 - left : 0;
@@ -1588,22 +1572,6 @@
               cellInk = Math.max(cellInk, (0.54 + 0.4 * cellInk) * dye);
             }
             glyphId = waveGlyphId(cellInk, ripple);
-            if (willow && !dye && x >= split && row < willow.limit && willow.sky[index] > 0.002) {
-              willow.sample(index, column, row, cellInk, highlight, waveHeight, calm, surfRow + column);
-              // Keep every heavy character the crest raises. Its brightness
-              // still describes the branch, even across a row of Ws.
-              const raised = ripple > 0 && glyphId >= FIRST_HEAVY && glyphId > waveGlyphId(cellInk, 0);
-              const folded = raised ? 1 : willow.smooth(2.8 * Math.abs(ripple));
-              if (!raised) {
-                // Reflect light into the trough after the water has darkened it.
-                const reflection = willow.mirror * mix(1, 0.1 + 0.8 * willow.coverage, folded);
-                const waterInk = rippleInk(cellInk, ripple);
-                glyphId = waveGlyphId(mix(waterInk, willow.ink, reflection));
-              }
-              const glint = mix(alpha, space * willow.coverage, 0.4 * willow.mirror);
-              alpha = mix(space * willow.alpha, glint, folded);
-              if (willow.tint) rgb = willow.tint;
-            }
           }
 
           if (glyphId < 0 || alpha <= 0.004) continue;
@@ -1776,18 +1744,6 @@
     reducedMotion.addEventListener("change", update);
     forced.addEventListener("change", update);
     darkScheme.addEventListener("change", readTheme);
-    if (home && !leftSide) {
-      // Reading pages never download the artwork. A missing module leaves
-      // the existing water and alphabet intact.
-      import("./willow.js").then(({ Willow }) => {
-        willow = water.wind = new Willow({ clamp, mix, noise, PAD });
-        if (reducedMotion.matches) update();
-      }, () => { /* The underlying waves are already running. */ });
-      window.addEventListener("pagehide", () => {
-        unfolding = null;
-        willow?.settle();
-      });
-    }
     const inkKey = `waves.ink.${leftSide ? "left" : "right"}`;
     let inkCols = 0;
     let inkRows = 0;
