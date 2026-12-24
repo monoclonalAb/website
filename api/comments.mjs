@@ -140,8 +140,9 @@ const handler = {
 export default handler;
 
 // make serve (scripts/serve.sh) runs this file with node: the built site in
-// out/, this function and api/subscribe.mjs together on http://localhost:4000,
-// so a post's comments and sign-up work on a laptop. It reads the database's address and tokens from
+// out/, this function and api/subscribe.mjs together on http://localhost:4000
+// (or the next free port, or the first free port in any ports passed as
+// arguments), so a post's comments and sign-up work on a laptop. It reads the database's address and tokens from
 // .env.local, and keeps to the preview: keys unless COMMENTS_PREFIX says
 // otherwise. The browser keeps no copies of pages, so a reload after a rebuild
 // always shows the new one.
@@ -173,8 +174,8 @@ function find(site, pathname) {
   }
 }
 
-async function answer(site, req) {
-  const url = new URL(req.url, "http://localhost:4000");
+async function answer(site, req, port) {
+  const url = new URL(req.url, `http://localhost:${port}`);
   if (url.pathname === "/api/comments" || url.pathname === "/api/subscribe") {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -200,7 +201,37 @@ async function answer(site, req) {
   return new Response(readFileSync(shown), { status: file ? 200 : 404, headers });
 }
 
+// Parses port specs like "4000", "4000-4005", "4000-" or "4000,4002" into
+// [start, end] ranges. With none given, starts at 4000 and tries up to 65535.
+function parsePorts(args) {
+  const tokens = args.flatMap((arg) => arg.split(/[\s,]+/)).filter(Boolean);
+  if (!tokens.length) return [[4000, 65535]];
+  return tokens.map((token) => {
+    const match = /^(\d+)(?:-(\d*))?$/.exec(token);
+    const start = match ? Number(match[1]) : 0;
+    const end = !match ? 0 : match[2] === undefined ? start : match[2] === "" ? 65535 : Number(match[2]);
+    if (!match || start < 1 || end > 65535 || start > end) {
+      console.error(`make serve: "${token}" isn't a port or range (use e.g. 4000, 4000-4005, or "4000 4002").`);
+      process.exit(1);
+    }
+    return [start, end];
+  });
+}
+
+function* nextPort(ranges) {
+  const seen = new Set();
+  for (const [start, end] of ranges) {
+    for (let port = start; port <= end; port++) {
+      if (seen.has(port)) continue;
+      seen.add(port);
+      yield port;
+    }
+  }
+}
+
 function serve() {
+  const args = process.argv.slice(2);
+  const ports = nextPort(parsePorts(args));
   try {
     for (const line of readFileSync(".env.local", "utf8").split("\n")) {
       const [name, ...value] = line.trim().split("=");
@@ -211,21 +242,37 @@ function serve() {
   }
   process.env.COMMENTS_PREFIX ??= "preview:";
   const site = resolve("out");
-  createServer(async (req, res) => {
+  let port;
+  const server = createServer(async (req, res) => {
     // Quiet, like make serve was; a comment that isn't sent still says why.
-    const response = await answer(site, req).catch((error) => {
+    const response = await answer(site, req, port).catch((error) => {
       console.error(`make serve: ${req.url}: ${error}`);
       return new Response(null, { status: 500 });
     });
     const body = Buffer.from(await response.arrayBuffer());
     res.writeHead(response.status, { ...Object.fromEntries(response.headers), "Content-Length": body.length });
     res.end(req.method === "HEAD" ? undefined : body);
-  })
+  });
+  const tryNext = () => {
+    const { value, done } = ports.next();
+    if (done) {
+      const label = args.length ? args.join(" ") : "4000-65535";
+      console.error(`make serve: no free port in ${label}.`);
+      process.exit(1);
+    }
+    port = value;
+    server.listen(port, "127.0.0.1");
+  };
+  server
     .on("error", (error) => {
-      console.error(`make serve: can't show the site on port 4000: ${error.message}`); // another make serve?
+      if (error.code === "EADDRINUSE") return tryNext();
+      console.error(`make serve: can't show the site on port ${port}: ${error.message}`);
       process.exit(1);
     })
-    .listen(4000, "127.0.0.1");
+    .on("listening", () => {
+      console.log(`Showing the site at http://localhost:${port}. Saving a file builds it again; reload to see the change.`);
+    });
+  tryNext();
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) serve();

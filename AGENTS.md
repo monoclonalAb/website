@@ -41,7 +41,7 @@ This file is a map. The repository is the record: anything not written down in i
 - `make announce` emails every subscriber. Don't run it unless Eric asks, even with `PREVIEW=1`, which still sends real email through Resend.
 - `make comments` and `make subscribers` show readers' names and email addresses, and `make comments` approves and deletes their comments. Use `PREVIEW=1`, which works on the test data, unless Eric asks.
 - `.env.local` holds the live site's keys. Never print its values or paste them anywhere.
-- `make serve` uses port 4000, and first stops any `make serve` already there, which may be Eric's. `lsof -iTCP:4000 -sTCP:LISTEN` shows one. If it's running from this checkout, use it: it rebuilds on every save. Otherwise ask Eric before starting yours.
+- `make serve` starts at port 4000 and takes the next free port (or pass `PORTS="4000 4002-4005"` to choose from specific ports, or `PORT=4010` to start from another). It leaves any running `make serve` alone.
 - Stop a server you started by its PID, never by a name pattern like `pkill -f`, which can stop Eric's.
 - Vercel's preview deployments and build logs need Eric's Vercel login, so curl and headless browsers get a sign-in page. Ask Eric to check a preview.
 

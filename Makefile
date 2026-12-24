@@ -1,6 +1,7 @@
 # make            build the site into out/
-# make serve      build it, show it at http://localhost:4000 with its comments, and build it
-#                 again on every save
+# make serve      build it, show it at http://localhost:4000 (or the next free port) with its
+#                 comments, and build it again on every save; PORTS="4000 4002-4005" to pick
+#                 from specific ports, or PORT=4010 to start from another
 # make check      what CI runs: shellcheck, a syntax check of the functions in
 #                 api/, the docs check and a build
 # make daily      start today's Leetcode entry; DATE=2026-09-14 for another day
@@ -20,7 +21,7 @@ site:
 	./build.sh
 
 serve:
-	scripts/serve.sh
+	scripts/serve.sh $(if $(PORTS),$(PORTS),$(if $(filter command line,$(origin PORT)),$(PORT)-))
 
 check:
 	shellcheck build.sh scripts/*.sh
