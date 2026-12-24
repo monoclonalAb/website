@@ -57,7 +57,7 @@ if [[ ${2:-} == --preview ]]; then
   list="test list"
 else
   prefix=${COMMENTS_PREFIX-}
-  site=https://ericzheng.nz
+  site=https://www.ericzheng.nz
   list=list
 fi
 

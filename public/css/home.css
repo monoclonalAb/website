@@ -34,7 +34,7 @@ body {
 }
 
 .hero {
-  --letter-size: clamp(1.625rem, 8.205vw, 2rem);
+  --letter-size: clamp(1.5rem, 7.6vw, 2rem);
   --letter-line: 1lh;
   /* Centre eight rows. Spend the spare height on margins, not a scroll. */
   --curtain-height: max(100svh, calc(var(--letter-line) * 8.25));
@@ -454,8 +454,8 @@ body {
   }
 }
 
-@media (max-width: 599px) and (pointer: coarse) {
-  .hero { line-height: max(1.1em, min(10svh, 44px)); }
+@media (pointer: coarse) {
+  .hero { line-height: max(1.1em, min(12svh, 44px)); }
 }
 
 /* Without colour the filler is indistinguishable from the name. */
