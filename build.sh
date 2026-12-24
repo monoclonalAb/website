@@ -19,7 +19,7 @@ shopt -s nullglob
 export LC_ALL=C # awk and sort work on bytes, the same on every machine
 cd "$(dirname "$0")"
 
-SITE_URL=https://ericzheng.nz
+SITE_URL=https://www.ericzheng.nz
 # The fewest entries on an index page. With JavaScript, public/js/page-fit.js
 # shows as many more as fit on the screen.
 PAGE_SIZE=5        # posts or changelog entries
@@ -289,6 +289,13 @@ page_start() {
       js+="<script src=\"/js/$name.js\" defer></script>"$'\n'
     fi
   done
+  local display_font="" code_font=""
+  if [[ $2 != / ]]; then
+    display_font=$'<link rel="preload" href="/fonts/eiko/PPEiko-Medium.woff2" as="font" type="font/woff2" crossorigin>\n'
+  fi
+  if [[ " $4 " == *" article "* ]]; then
+    code_font=$'<link rel="preload" href="/fonts/fira-code/FiraCode-Regular.woff2" as="font" type="font/woff2" crossorigin>\n'
+  fi
   put <<EOF
 <!doctype html>
 <html lang="en-NZ">
@@ -326,11 +333,9 @@ EOF
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-icon.png">
-<link rel="preload" href="/fonts/eiko/PPEiko-Medium.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/helvetica/Helvetica-Bold.woff2" as="font" type="font/woff2" crossorigin>
+${display_font}<link rel="preload" href="/fonts/helvetica/Helvetica-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/helvetica/Helvetica.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/fira-code/FiraCode-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="modulepreload" href="/js/koi.js">
+${code_font}<link rel="modulepreload" href="/js/koi.js">
 <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
 $css$js${10:-}</head>
 EOF
