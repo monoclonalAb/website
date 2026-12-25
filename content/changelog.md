@@ -1,3 +1,15 @@
+## 2026-12-20
+
+did a design upgrade of the entire site, rejigging the animations and general assets
+
+## 2026-12-03
+
+blogged on [building a shell in c++](/blog/building-cppshell)
+
+## 2026-11-16
+
+added a dailies heat-map and streak to [/leetcode](/leetcode)
+
 ## 2026-10-26
 
 added email updates for new [blog posts](/blog#subscribe)
