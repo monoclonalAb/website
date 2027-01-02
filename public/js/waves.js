@@ -1875,4 +1875,217 @@
   if (left) start(left);
   document.querySelectorAll('.waves:not([data-side="left"])').forEach(start);
   if (left?.hasAttribute("data-animate")) follow(left);
+
+  // Keep the waves and koi running while the next page and its critical
+  // assets load into the HTTP cache, then hand off to a native navigation so
+  // the View Transition starts with everything ready instead of freezing.
+  const navReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const nonPageExt = /\.(xml|ics|pdf|png|jpe?g|webp|svg|ico|woff2?|json|txt|zip)$/i;
+  const WARM_TTL_MS = 60000;
+  const WARM_MAX = 16;
+  const HOVER_DELAY_MS = 65;
+  const NAV_TIMEOUT_MS = 4000;
+  const warmed = new Map();
+  let activeBg = 0;
+  let hoverLink = null;
+  let hoverTimer = 0;
+  let navSeq = 0;
+  let pendingHref = "";
+  let pendingController = null;
+
+  function eligibleUrl(target) {
+    const link = target?.closest?.("a[href]");
+    if (!link || typeof link.href !== "string") return null;
+    if ((link.target && link.target !== "_self") || link.hasAttribute("download")) return null;
+    let url;
+    try {
+      url = new URL(link.href, location.href);
+    } catch {
+      return null;
+    }
+    if (url.origin !== location.origin) return null;
+    if (url.pathname.startsWith("/api/") || nonPageExt.test(url.pathname)) return null;
+    if (url.pathname === location.pathname && url.search === location.search) return null;
+    return url;
+  }
+
+  function shouldSpeculate() {
+    if (navReducedMotion.matches) return false;
+    const conn = navigator.connection;
+    if (conn?.saveData) return false;
+    if (/^(slow-)?2g$/.test(conn?.effectiveType || "")) return false;
+    return true;
+  }
+
+  function warm(url, urgent) {
+    const key = `${url.origin}${url.pathname}${url.search}`;
+    const now = performance.now();
+    const existing = warmed.get(key);
+    if (existing && !existing.controller.signal.aborted && now - existing.at < WARM_TTL_MS) {
+      if (urgent) existing.urgent = true;
+      return existing;
+    }
+    if (!urgent && activeBg >= 2) return null;
+    if (warmed.size >= WARM_MAX) {
+      for (const [k, v] of warmed) {
+        if (!v.urgent || v.done) {
+          warmed.delete(k);
+          break;
+        }
+      }
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    const entry = { at: now, controller, urgent, done: false, promise: null };
+    if (!urgent) activeBg++;
+    entry.promise = (async () => {
+      try {
+        const res = await fetch(key, { credentials: "same-origin", signal });
+        if (signal.aborted) return null;
+        const type = res.headers.get("content-type") || "";
+        if (!res.ok || !type.includes("text/html") || new URL(res.url).origin !== location.origin) {
+          return { baseUrl: null, redirected: false };
+        }
+        const cc = (res.headers.get("cache-control") || "").toLowerCase();
+        const uncacheable = /\b(no-store|no-cache)\b/.test(cc) || /\bmax-age=0\b/.test(cc);
+        const baseUrl = res.redirected ? res.url : null;
+        if (uncacheable) return { baseUrl, redirected: res.redirected };
+        const html = await res.text();
+        if (signal.aborted) return null;
+        const headEnd = html.indexOf("</head>");
+        const doc = new DOMParser().parseFromString(
+          headEnd === -1 ? html : html.slice(0, headEnd + 7),
+          "text/html",
+        );
+        const base = res.url || key;
+        const fetches = new Map();
+        const add = (raw, init) => {
+          if (!raw) return;
+          try {
+            const resolved = new URL(raw, base);
+            if (resolved.origin !== location.origin) return;
+            if (!fetches.has(resolved.href)) fetches.set(resolved.href, init);
+          } catch { /* Ignore malformed href/src. */ }
+        };
+        for (const el of doc.querySelectorAll('link[rel="stylesheet"][href], link[rel="modulepreload"][href]')) {
+          add(el.getAttribute("href"), { credentials: "same-origin", signal });
+        }
+        for (const el of doc.querySelectorAll('link[rel="preload"][as="font"][href]')) {
+          add(el.getAttribute("href"), { mode: "cors", credentials: "same-origin", signal });
+        }
+        for (const el of doc.querySelectorAll("script[src]")) {
+          add(el.getAttribute("src"), { credentials: "same-origin", signal });
+          if (el.dataset.koi) add(el.dataset.koi, { credentials: "same-origin", signal });
+        }
+        await Promise.allSettled([...fetches].map(([href, init]) => fetch(href, init)));
+        if (signal.aborted) return null;
+        return { baseUrl, redirected: res.redirected };
+      } catch {
+        if (warmed.get(key) === entry) warmed.delete(key);
+        return null;
+      } finally {
+        entry.done = true;
+        if (!urgent) activeBg = Math.max(0, activeBg - 1);
+        if (signal.aborted && warmed.get(key) === entry) warmed.delete(key);
+      }
+    })();
+    warmed.set(key, entry);
+    return entry;
+  }
+
+  window.addEventListener("pagehide", () => {
+    clearTimeout(hoverTimer);
+    hoverTimer = 0;
+    hoverLink = null;
+    navSeq++;
+    pendingHref = "";
+    pendingController = null;
+    for (const entry of warmed.values()) entry.controller.abort();
+    warmed.clear();
+  });
+
+  document.addEventListener("pointerover", (event) => {
+    if (event.pointerType === "touch") return;
+    const link = event.target?.closest?.("a[href]") || null;
+    if (link === hoverLink) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = 0;
+    hoverLink = link;
+    if (!link || !shouldSpeculate()) return;
+    const url = eligibleUrl(link);
+    if (!url) return;
+    hoverTimer = setTimeout(() => {
+      hoverTimer = 0;
+      warm(url, false);
+    }, HOVER_DELAY_MS);
+  });
+
+  document.addEventListener("pointerout", (event) => {
+    if (!hoverLink || hoverLink.contains(event.relatedTarget)) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = 0;
+    hoverLink = null;
+  });
+
+  document.addEventListener("focusin", (event) => {
+    if (!shouldSpeculate()) return;
+    const url = eligibleUrl(event.target);
+    if (url) warm(url, false);
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || navReducedMotion.matches) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = 0;
+    const url = eligibleUrl(event.target);
+    if (url) warm(url, true);
+  });
+
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (navReducedMotion.matches) return;
+    const url = eligibleUrl(event.target);
+    if (!url) return;
+
+    event.preventDefault();
+    if (pendingHref === url.href) return;
+    const entry = warm(url, true);
+    if (pendingController && pendingController !== entry.controller) {
+      pendingController.abort();
+    }
+    const seq = ++navSeq;
+    pendingHref = url.href;
+    pendingController = entry.controller;
+
+    (async () => {
+      let timer = 0;
+      try {
+        const result = await Promise.race([
+          entry.promise,
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve(null), NAV_TIMEOUT_MS);
+          }),
+        ]);
+        if (seq !== navSeq) return;
+        const target = result?.redirected && result.baseUrl
+          ? `${result.baseUrl.split("#")[0]}${url.hash}`
+          : url.href;
+        pendingHref = "";
+        pendingController = null;
+        location.assign(target);
+      } catch {
+        if (seq !== navSeq) return;
+        pendingHref = "";
+        pendingController = null;
+        location.assign(url.href);
+      } finally {
+        clearTimeout(timer);
+        if (seq === navSeq) {
+          pendingHref = "";
+          pendingController = null;
+        }
+      }
+    })();
+  });
 })();
