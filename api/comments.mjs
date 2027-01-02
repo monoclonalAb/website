@@ -174,7 +174,7 @@ function find(site, pathname) {
   }
 }
 
-async function answer(site, req, port) {
+async function answer(site, req, port, delay = 0) {
   const url = new URL(req.url, `http://localhost:${port}`);
   if (url.pathname === "/api/comments" || url.pathname === "/api/subscribe") {
     const chunks = [];
@@ -185,20 +185,38 @@ async function answer(site, req, port) {
     return (await import("./subscribe.mjs")).default.fetch(request);
   }
   if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405 });
+  if (delay > 0) await new Promise((resolveDelay) => setTimeout(resolveDelay, delay));
   const file = find(site, url.pathname);
   const shown = file ?? join(site, "404.html");
   const { size, mtimeMs } = statSync(shown);
   const ext = extname(shown);
   const etag = `"${size}-${Math.trunc(mtimeMs)}"`;
+  const immutableAsset = ext === ".woff2" || (delay > 0 && /^\/(css|js)\//.test(url.pathname) && url.searchParams.has("v"));
+  const cacheControl = immutableAsset
+    ? "public, max-age=31536000, immutable"
+    : !file || delay <= 0
+      ? "no-cache"
+      : /^\/(photos|books|waves|writing-assets)\//.test(url.pathname)
+        ? "public, max-age=86400, stale-while-revalidate=604800"
+        : "public, max-age=300, stale-while-revalidate=604800";
   const headers = {
     "Content-Type": TYPES[ext] ?? "application/octet-stream",
-    "Cache-Control": ext === ".woff2" ? "public, max-age=31536000, immutable" : "no-cache",
+    "Cache-Control": cacheControl,
     ETag: etag,
   };
   if (file && req.headers["if-none-match"] === etag) {
     return new Response(null, { status: 304, headers });
   }
   return new Response(readFileSync(shown), { status: file ? 200 : 404, headers });
+}
+
+function parseDelay(raw) {
+  if (raw === undefined || raw === "") return 0;
+  if (!/^\d+$/.test(raw)) {
+    console.error(`make serve: "${raw}" isn't a delay in milliseconds (use e.g. DELAY=400).`);
+    process.exit(1);
+  }
+  return Number(raw);
 }
 
 // Parses port specs like "4000", "4000-4005", "4000-" or "4000,4002" into
@@ -232,6 +250,7 @@ function* nextPort(ranges) {
 function serve() {
   const args = process.argv.slice(2);
   const ports = nextPort(parsePorts(args));
+  const delay = parseDelay(process.env.DELAY);
   try {
     for (const line of readFileSync(".env.local", "utf8").split("\n")) {
       const [name, ...value] = line.trim().split("=");
@@ -245,7 +264,7 @@ function serve() {
   let port;
   const server = createServer(async (req, res) => {
     // Quiet, like make serve was; a comment that isn't sent still says why.
-    const response = await answer(site, req, port).catch((error) => {
+    const response = await answer(site, req, port, delay).catch((error) => {
       console.error(`make serve: ${req.url}: ${error}`);
       return new Response(null, { status: 500 });
     });
@@ -270,7 +289,8 @@ function serve() {
       process.exit(1);
     })
     .on("listening", () => {
-      console.log(`Showing the site at http://localhost:${port}. Saving a file builds it again; reload to see the change.`);
+      const note = delay > 0 ? ` (${delay}ms delay)` : "";
+      console.log(`Showing the site at http://localhost:${port}${note}. Saving a file builds it again; reload to see the change.`);
     });
   tryNext();
 }
