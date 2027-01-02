@@ -635,13 +635,13 @@
 
   // A reading gutter is a crop of Home, not a smaller copy. Keep the
   // noise and dither on the same columns, counting in from either edge.
-  function computeWaveRow(row, target, columns, rows, sample, fullColumns, left) {
+  function computeWaveRow(row, target, columns, rows, sample, fullColumns, left, fromCol = 0, toCol = columns) {
     const time = 8 + sample / FIELD_HZ; // Paper's starting frame is at eight seconds.
     const y = 0.5 - (row + 0.5) / rows + (left ? 2.3 : 0);
     const first = left ? 0 : fullColumns - columns;
     const rowBase = row * columns;
     const bayerRow = (row & 7) << 3;
-    for (let column = 0; column < columns; column++) {
+    for (let column = fromCol; column < toCol; column++) {
       const source = first + column;
       const u = (source + 0.5) / fullColumns;
       const x = (u - 0.5) * (814 / 897) + (left ? 1.7 : 0);
@@ -697,8 +697,14 @@
     return [d[0], d[1], d[2]];
   }
 
-  // Build an offscreen white glyph strip for WebGL tinting.
-  function makeGlyphAtlas(fontSize, fontFamily, scale) {
+  // Build an offscreen white glyph strip for WebGL tinting, shared by both sides.
+  const glyphAtlases = new Map();
+  function makeGlyphAtlas(fontSize, fontFamily, scale, force = false) {
+    const key = `${fontSize}|${fontFamily}|${scale}`;
+    if (!force) {
+      const cached = glyphAtlases.get(key);
+      if (cached) return cached;
+    }
     const cellW = Math.ceil(fontSize * 1.4);
     const cellH = Math.ceil(fontSize * 1.6);
     const c = document.createElement("canvas");
@@ -713,7 +719,10 @@
     for (let i = 0; i < GLYPH_COUNT; i++) {
       ctx.fillText(GLYPHS[i], (i + 0.5) * cellW, cellH * 0.5);
     }
-    return { canvas: c, cellW, cellH };
+    const atlas = { canvas: c, cellW, cellH };
+    if (glyphAtlases.size >= 4) glyphAtlases.clear();
+    glyphAtlases.set(key, atlas);
+    return atlas;
   }
 
   // Instanced WebGL renderer (WebGL2 or WebGL1 + ANGLE_instanced_arrays).
@@ -849,7 +858,7 @@
         const key = `${fontSize}|${fontFamily}|${scale}`;
         if (!force && key === atlasKey) return;
         atlasKey = key;
-        const atlas = makeGlyphAtlas(fontSize, fontFamily, scale);
+        const atlas = makeGlyphAtlas(fontSize, fontFamily, scale, force);
         cellW = atlas.cellW;
         cellH = atlas.cellH;
         gl.bindTexture(gl.TEXTURE_2D, atlasTex);
@@ -1246,7 +1255,7 @@
                 saved &&
                 saved.rows === rows &&
                 saved.fullColumns === fullColumns &&
-                saved.columns >= columns &&
+                saved.columns > 0 &&
                 Math.abs(sample - saved.sample) <= 6 &&
                 typeof saved.data === "string"
               ) {
@@ -1254,12 +1263,23 @@
                 if (bytes.length === saved.columns * saved.rows) {
                   if (saved.columns === columns) {
                     for (let i = 0; i < total; i++) ink[i] = bytes[i] / 255;
-                  } else {
+                  } else if (saved.columns > columns) {
                     const colOffset = leftSide ? 0 : saved.columns - columns;
                     for (let r = 0; r < rows; r++) {
                       const src = r * saved.columns + colOffset;
                       const dst = r * columns;
                       for (let c = 0; c < columns; c++) ink[dst + c] = bytes[src + c] / 255;
+                    }
+                  } else {
+                    const missing = columns - saved.columns;
+                    const dstOffset = leftSide ? 0 : missing;
+                    const fillFrom = leftSide ? saved.columns : 0;
+                    const fillTo = leftSide ? columns : missing;
+                    for (let r = 0; r < rows; r++) {
+                      const src = r * saved.columns;
+                      const dst = r * columns + dstOffset;
+                      for (let c = 0; c < saved.columns; c++) ink[dst + c] = bytes[src + c] / 255;
+                      computeWaveRow(r, ink, columns, rows, saved.sample, fullColumns, leftSide, fillFrom, fillTo);
                     }
                   }
                   inkSample = saved.sample;
@@ -1841,7 +1861,7 @@
         return;
       }
       if (!ready || stop || document.hidden || (!home && !visit)) return;
-      import(script?.dataset.koi || "./koi.js").then(({ swim }) => {
+      loadKoi().then(({ swim }) => {
         if (away || stop || !allowed.matches || document.hidden) return;
         if (home && !visit) visit = { time: 0, seed: Math.random() };
         stop = swim(field, visit);
@@ -1871,7 +1891,33 @@
     update();
   }
 
+  const koiUrl = script?.dataset.koi || "./koi.js";
+  let koiModule = null;
+  function loadKoi() {
+    if (!koiModule) {
+      koiModule = import(koiUrl);
+      koiModule.catch(() => { koiModule = null; });
+    }
+    return koiModule;
+  }
+
   const left = document.querySelector('.waves[data-side="left"]');
+  // Start importing koi.js before WebGL setup when an emerged pair will
+  // resume immediately, so it resolves in parallel before pagereveal.
+  if (left && !document.hidden) {
+    const homeEl = left.closest(".hero");
+    const koiAllowed = matchMedia(
+      `screen and (min-width: ${homeEl ? 600 : 1200}px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)`,
+    );
+    if (koiAllowed.matches) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem("koi.visit"));
+        if (saved?.emerged && (!homeEl || back || (saved.inGutter && navigation !== "reload"))) {
+          loadKoi();
+        }
+      } catch { /* Handled in follow(). */ }
+    }
+  }
   if (left) start(left);
   document.querySelectorAll('.waves:not([data-side="left"])').forEach(start);
   if (left?.hasAttribute("data-animate")) follow(left);
