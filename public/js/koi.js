@@ -68,8 +68,23 @@ const koi = [
 const koiRows = koi.length;
 const koiCols = Math.max(...koi.map((row) => row.length));
 const koiPitch = 6.7; // Distance between artwork columns in open water.
-const bloomDistance = 114; // Travel from a letter to full size.
+const bloomDistance = 280; // Travel from a letter to full size.
+const exitGrow = 1.65; // Growth across the lettering before entering the water.
 const spineStep = 25; // Columns from nose to belly and belly to the fork.
+
+// Keep length and width in proportion while a fish grows out of the type.
+function bloomPos(e, r) {
+  if (e <= 0) return r * e;
+  if (e >= bloomDistance) return e - 0.5 * (1 - r) * bloomDistance;
+  return r * e + 0.5 * (1 - r) * e * e / bloomDistance;
+}
+
+function bloomTravel(pos, r) {
+  if (pos <= 0) return pos / r;
+  const knee = 0.5 * (1 + r) * bloomDistance;
+  if (pos >= knee) return pos + 0.5 * (1 - r) * bloomDistance;
+  return 2 * pos / (r + Math.sqrt(r * r + 2 * (1 - r) * pos / bloomDistance));
+}
 
 // Pre-pack each column's non-space marks so fish() never touches strings.
 const koiColumns = Array.from({ length: koiCols }, (_, col) => {
@@ -231,13 +246,17 @@ function heading(path, s, span) {
 
 function ascend(track, head, beat, effort, shift) {
   const { path, slices, pitch } = track;
+  const progress = clamp(head / path.length);
+  const grow = 1 + (exitGrow - 1) * progress * progress;
+  const step = pitch * grow;
+  const fanBase = pitch * (9 / koiPitch);
   // Keep a few fading scales over the seam until the first wave cells
   // have picked them up. The grid keeps a clear margin around the type.
-  while (head - track.nose * pitch > path.length + 26 && track.nose < slices.length) {
+  while (head - track.nose * step > path.length + 26 && track.nose < slices.length) {
     slices[track.nose++].remove();
   }
   for (let col = track.nose; col < slices.length; col++) {
-    const s = head - col * pitch;
+    const s = head - col * step;
     const u = col / koiCols;
     const angle = heading(path, s, 14);
     const swing = beat - 6.5 * u;
@@ -245,13 +264,13 @@ function ascend(track, head, beat, effort, shift) {
     const loose = Math.max(0, (s - path.length) / 26);
     // Surface nose first inside the starting word, not as a whole sprite.
     slices[col].setAttribute("opacity", ease(clamp(s / 42)) * (1 - loose));
-    const fan = 2 + loose + (u < 0.4 ? 0.14 : 0.34) * Math.cos(swing);
+    const fan = (fanBase + (u < 0.4 ? 0.14 : 0.34) * Math.cos(swing)) * grow + loose;
     const dx = Math.sin(angle);
     const dy = Math.cos(angle);
     const x = ptNow.x + shift(ptNow.x, ptNow.y) - dx * bend;
     const y = ptNow.y + dy * bend;
     slices[col].setAttribute("transform",
-      `matrix(${pitch * dy} ${pitch * dx} ${-fan * dx} ${fan * dy} ${x} ${y})`,
+      `matrix(${step * dy} ${step * dx} ${-fan * dx} ${fan * dy} ${x} ${y})`,
     );
   }
 }
@@ -298,7 +317,7 @@ function fish(plot, index, track, motion, flex, trail) {
     const tilt = angle + Math.atan2((back - front) * swing, 4 * koiPitch);
     const dx = Math.sin(tilt), dy = Math.cos(tilt);
     const bloom = Math.min(1, emerged / bloomDistance);
-    const scale = 0.23 + (size - 0.23) * bloom;
+    const scale = size * (track.exitRatio + (1 - track.exitRatio) * bloom);
     const sway = (stroke + lean) * scale * swing;
     const px = ptNow.x - Math.sin(angle) * sway;
     const py = ptNow.y + Math.cos(angle) * sway;
@@ -346,7 +365,7 @@ function fish(plot, index, track, motion, flex, trail) {
         trail(track, e.row, x, y, bow);
       }
       // Individual scales drift as punctuation just outside the type.
-      const loose = 1 - emerged / (94 + 46 * e.scatter);
+      const loose = 1 - emerged / (110 + 46 * e.scatter);
       if (loose > 0 && !e.cap && GLYPHS[e.id] !== "@") {
         const mark = loose > 0.68 ? GLYPH_ID.get(",")
           : loose > 0.32 ? GLYPH_ID.get("+") : e.id;
@@ -367,7 +386,7 @@ function enter(track, i, t, tank) {
   const out = Math.max(0, t - duration);
   // Leave the type at speed, then shed momentum in the open bend.
   const rush = 550;
-  const straight = Math.min(out, track.entry / rush);
+  const straight = Math.min(out, bloomTravel(track.entry, track.exitRatio) / rush);
   const bend = out - straight;
   const coast = i ? 90 : 108;
   const drag = 1.75;
@@ -382,7 +401,7 @@ function enter(track, i, t, tank) {
   const kick = Math.sin(stroke) - Math.sin(phase);
   const head = (p + (i ? 0.035 : 0.045) * kick) * track.path.length;
   const columns = track.travel / (koiPitch * track.size);
-  ascend(track, head + columns * track.pitch, track.beat, Math.cos(stroke), tank.shift);
+  ascend(track, head + columns * track.pitch * exitGrow, track.beat, Math.cos(stroke), tank.shift);
 }
 
 const ease = (x) => x * x * (3 - 2 * x);
@@ -418,7 +437,8 @@ function fitWater(visit, x, y) {
 }
 
 function exitPose(track, i, col) {
-  const s = track.travel - track.entry - col * koiPitch * track.size;
+  const emerged = track.travel - col * koiPitch * track.size;
+  const s = bloomPos(emerged, track.exitRatio) - track.entry;
   const exit = clamp(-s / track.entry);
   const angle = heading(exits[i], s, 72);
   ptNow.x += track.shift * exit;
@@ -809,14 +829,18 @@ function followHead(m, size, dt) {
 export function swim(field, visit) {
   const hero = field.closest(".hero");
   let tank = hero && !visit.emerged ? aquarium(hero) : null;
-  const pair = exits.map((_, i) => ({
-    shift: 0, size: i ? 1 : 0.86, strokes: [],
-    path: tank && upstream(i, visit),
-    slices: tank && fry(tank.school, i),
-    nose: 0, pitch: i ? 1.9 : 1.64,
-    phase: 2 * Math.PI * ((visit.seed * (i ? 7 : 3)) % 1),
-    duration: i ? 2.16 + 0.24 * visit.seed : 2.02 - 0.24 * visit.seed,
-  }));
+  const pair = exits.map((_, i) => {
+    const size = i ? 1 : 0.86;
+    const pitch = i ? 1.9 : 1.64;
+    return {
+      shift: 0, size, strokes: [],
+      path: tank && upstream(i, visit),
+      slices: tank && fry(tank.school, i),
+      nose: 0, pitch, exitRatio: pitch * exitGrow / (koiPitch * size),
+      phase: 2 * Math.PI * ((visit.seed * (i ? 7 : 3)) % 1),
+      duration: i ? 2.16 + 0.24 * visit.seed : 2.02 - 0.24 * visit.seed,
+    };
+  });
   let last, lastWidth, lastHeight, open = 0;
   let lineHeight;
   function measure() {
@@ -849,13 +873,15 @@ export function swim(field, visit) {
       for (const [i, track] of pair.entries()) {
         track.entry = Math.max(1, (width - left - (i ? 342 : 316) * type) / scale - 182);
         track.dip = i ? -38 - 44 * type / scale : 130 - 132 * type / scale;
+        track.exitRatio = Math.min(1, track.pitch * exitGrow * type / (koiPitch * track.size * scale));
         track.shift = (i ? tank.shift(378, 406) : tank.shift(404, 318)) * type / scale;
         enter(track, i, t, tank);
       }
     } else if (!visit.swimmers) {
       // A tab opened before the switch to free swimming has no saved pose.
       visit.swimmers = pair.map((track, i) => release({
-        ...track, entry: 1, travel: 361, dip: 0, beat: track.phase, speed: 80, tempo: 5,
+        ...track, entry: 1, travel: Math.ceil((koiCols + joint) * koiPitch + bloomDistance),
+        dip: 0, beat: track.phase, speed: 80, tempo: 5,
       }, i));
     }
     const swimmers = visit.swimmers;
@@ -910,7 +936,10 @@ export function swim(field, visit) {
     // Let both noses round the bend and the last scales grow to full
     // size before handing the same pose to the free swim.
     if (tank && !tank.school.childElementCount && pair.every((track) =>
-      track.travel > Math.max(track.entry + 312, koiCols * koiPitch * track.size + bloomDistance))) {
+      track.travel > Math.max(
+        track.entry + 312 + 0.5 * (1 - track.exitRatio) * bloomDistance,
+        (koiCols + joint) * koiPitch * track.size + bloomDistance,
+      ))) {
       visit.emerged = true;
       visit.swimmers = pair.map(release);
       tank.remove();

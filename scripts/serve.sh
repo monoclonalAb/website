@@ -69,7 +69,7 @@ build
 # browser keeps no copies, so it never shows an old one after a rebuild.
 # (Revalidating isn't enough: two saves in the same second have the same
 # Last-Modified.)
-node api/comments.mjs "$@" &
+DELAY="${DELAY:-}" node api/comments.mjs "$@" &
 server=$!
 trap 'kill "$server" 2>/dev/null; rm -f "$stamp"' EXIT
 
