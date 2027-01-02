@@ -176,6 +176,7 @@ function find(site, pathname) {
 
 async function answer(site, req, port, delay = 0) {
   const url = new URL(req.url, `http://localhost:${port}`);
+  if (delay > 0) await new Promise((resolveDelay) => setTimeout(resolveDelay, delay));
   if (url.pathname === "/api/comments" || url.pathname === "/api/subscribe") {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -185,7 +186,6 @@ async function answer(site, req, port, delay = 0) {
     return (await import("./subscribe.mjs")).default.fetch(request);
   }
   if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405 });
-  if (delay > 0) await new Promise((resolveDelay) => setTimeout(resolveDelay, delay));
   const file = find(site, url.pathname);
   const shown = file ?? join(site, "404.html");
   const { size, mtimeMs } = statSync(shown);
