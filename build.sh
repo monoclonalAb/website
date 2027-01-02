@@ -249,6 +249,68 @@ markdown() {
 
 og_image_alt="The home page: the split alphabet, with ERIC and ZHENG in red and about, blog, contents and changelog in white on the dark half"
 
+# Loads checksums for public/css/* and public/js/* from $work/sources into
+# ver_<path> variables so asset_url can append ?v=<crc>-<bytes> without
+# spawning a subshell on every page.
+load_asset_versions() {
+  local crc bytes file key
+  while read -r crc bytes file; do
+    case $file in
+    public/css/*.css | public/js/*.js)
+      key=${file#public/}
+      key=ver_${key//[^a-zA-Z0-9]/_}
+      printf -v "$key" '%s-%s' "$crc" "$bytes"
+      ;;
+    esac
+  done <"$work/sources"
+}
+
+# css/site.css → /css/site.css?v=<crc>-<bytes>, for immutable browser caching.
+asset_url() {
+  local key=ver_${1//[^a-zA-Z0-9]/_}
+  printf '/%s?v=%s' "$1" "${!key}"
+}
+
+# Rewrites changed CSS/JS ?v= query strings across out/ HTML files during
+# --update, so out/ stays identical to a whole build in a fraction of a second.
+refresh_asset_urls() {
+  local dir=$1 file pair old
+  for file in "$dir"/*; do
+    if [[ -d $file ]]; then
+      refresh_asset_urls "$file"
+    elif [[ $file == *.html ]]; then
+      local dirty=''
+      for pair in "${asset_swaps[@]}"; do
+        old=${pair%%|*}
+        if grep -qF "$old" "$file"; then dirty=1; break; fi
+      done
+      [[ -n $dirty ]] || continue
+      awk -v pairs="$(printf '%s\n' "${asset_swaps[@]}")" '
+        BEGIN {
+          n = split(pairs, list, "\n")
+          for (i = 1; i <= n; i++) {
+            p = index(list[i], "|")
+            if (p) { from[i] = substr(list[i], 1, p - 1); to[i] = substr(list[i], p + 1) }
+          }
+        }
+        {
+          for (i = 1; i <= n; i++) {
+            if (!from[i]) continue
+            out = ""
+            rest = $0
+            while ((at = index(rest, from[i])) > 0) {
+              out = out substr(rest, 1, at - 1) to[i]
+              rest = substr(rest, at + length(from[i]))
+            }
+            $0 = out rest
+          }
+          print
+        }' "$file" >"$work/html.tmp"
+      mv "$work/html.tmp" "$file"
+    fi
+  done
+}
+
 # The doctype and <head>.
 #   $1 title        the whole <title>, like "About | Eric Zheng"
 #   $2 path         the page's own path, like /about
@@ -274,19 +336,21 @@ page_start() {
   # Chrome can decide whether to animate the page change before applying
   # site.css. Put just the opt-in before the first external stylesheet.
   css=""
-  for name in site $4; do css+="<link rel=\"stylesheet\" href=\"/css/$name.css\">"$'\n'; done
+  for name in site $4; do css+="<link rel=\"stylesheet\" href=\"$(asset_url "css/$name.css")\">"$'\n'; done
   js=""
   for name in waves $5; do
     # page-fit.js isn't deferred: it has to run before the page is drawn, or
     # a tall screen shows the page's few entries first, then jumps.
     if [[ $name == page-fit ]]; then
-      js+="<script src=\"/js/$name.js\"></script>"$'\n'
-    elif [[ $name == waves || $name == preview ]]; then
-      # waves.js paints the live canvas and Home's preview.js registers its
-      # pagereveal listener; both must run before first paint and View Transition capture.
-      js+="<script src=\"/js/$name.js\" defer blocking=\"render\"></script>"$'\n'
+      js+="<script src=\"$(asset_url "js/$name.js")\"></script>"$'\n'
+    elif [[ $name == waves ]]; then
+      # waves.js paints the live canvas and must run before first paint and View Transition capture.
+      js+="<script src=\"$(asset_url "js/$name.js")\" data-koi=\"$(asset_url js/koi.js)\" defer blocking=\"render\"></script>"$'\n'
+    elif [[ $name == preview ]]; then
+      # Home's preview.js registers its pagereveal listener before View Transition capture.
+      js+="<script src=\"$(asset_url "js/$name.js")\" defer blocking=\"render\"></script>"$'\n'
     else
-      js+="<script src=\"/js/$name.js\" defer></script>"$'\n'
+      js+="<script src=\"$(asset_url "js/$name.js")\" defer></script>"$'\n'
     fi
   done
   local display_font="" code_font=""
@@ -335,7 +399,7 @@ EOF
 <link rel="apple-touch-icon" href="/apple-icon.png">
 ${display_font}<link rel="preload" href="/fonts/helvetica/Helvetica-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/helvetica/Helvetica.woff2" as="font" type="font/woff2" crossorigin>
-${code_font}<link rel="modulepreload" href="/js/koi.js">
+${code_font}<link rel="modulepreload" href="$(asset_url js/koi.js)">
 <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
 $css$js${10:-}</head>
 EOF
@@ -1179,7 +1243,7 @@ book_line() { # n slug date title author width height small_height
       <h2><button type="button" commandfor="$id" command="show-modal" aria-haspopup="dialog">$(esc "$4")</button></h2>
       <span class="author">$(esc "$5")</span>$mark
     </div>
-    <img class="peek" src="/books/240/$2.jpg" width="240" height="$8" alt="" fetchpriority="low" decoding="async">
+    <img class="peek" src="/books/240/$2.jpg" width="240" height="$8" alt="" loading="lazy" fetchpriority="low" decoding="async">
   </li>
 EOF
 }
@@ -1393,7 +1457,7 @@ photos() {
       photo_caption "$i" ""
       echo "      <div class=\"item\" style=\"--i: $j; --ratio: $ratio; $lie\">"
       echo "        <input type=\"radio\" name=\"photo\" id=\"photo-$i\" class=\"radio\"$described>"
-      echo "        <label for=\"photo-$i\" class=\"$print_class\">$(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "${alts[i]}" "$print_sizes" 'fetchpriority="low"')</label>"
+      echo "        <label for=\"photo-$i\" class=\"$print_class\">$(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "${alts[i]}" "$print_sizes" 'loading="lazy" fetchpriority="low"')</label>"
       photo_focus "$i" "        "
       echo '      </div>'
       continue
@@ -1409,9 +1473,9 @@ photos() {
     echo "        <input type=\"radio\" name=\"photo\" id=\"stack-$j\" class=\"radio\"$described>"
     echo "        <label for=\"stack-$j\" class=\"$print_class\">"
     for ((k = (end - i > 3 ? i + 2 : end - 1); k > i; k--)); do
-      echo "          $(photo_img "${files[k]}" "${widths[k]}" "${heights[k]}" "" "$print_sizes" 'fetchpriority="low"')"
+      echo "          $(photo_img "${files[k]}" "${widths[k]}" "${heights[k]}" "" "$print_sizes" 'loading="lazy" fetchpriority="low"')"
     done
-    echo "          $(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "${alts[i]}" "$print_sizes" 'fetchpriority="low"')"
+    echo "          $(photo_img "${files[i]}" "${widths[i]}" "${heights[i]}" "${alts[i]}" "$print_sizes" 'loading="lazy" fetchpriority="low"')"
     echo '        </label>'
     echo '        <div class="spread">'
     echo '          <!-- Bare paper folds the photos back up, or puts a picked one back. -->'
@@ -1424,7 +1488,7 @@ photos() {
       # --k: where it lies in the fan, from -1 to 1 for three photos.
       echo "            <div class=\"photo\" style=\"--k: $(awk -v k=$((2 * (k - i) - (end - i - 1))) 'BEGIN { print k / 2 }'); --ratio: $ratio\">"
       echo "              <input type=\"radio\" name=\"photo\" id=\"photo-$k\" class=\"radio\"$described>"
-      echo "              <label for=\"photo-$k\" class=\"card\">$(photo_img "${files[k]}" "${widths[k]}" "${heights[k]}" "${alts[k]}" "$print_sizes" 'fetchpriority="low"')</label>"
+      echo "              <label for=\"photo-$k\" class=\"card\">$(photo_img "${files[k]}" "${widths[k]}" "${heights[k]}" "${alts[k]}" "$print_sizes" 'loading="lazy" fetchpriority="low"')</label>"
       photo_focus "$k" "              "
       echo '            </div>'
     done
@@ -1568,6 +1632,7 @@ shopt -s dotglob # public/ is copied whole, hidden files (like .well-known/) too
 add_sources public
 shopt -u dotglob
 cksum "${sources[@]}" >"$work/sources"
+load_asset_versions
 keep_sources() {
   cp "$work/sources" out.sources
   if [[ -f $work/posts.tsv ]]; then cp "$work/posts.tsv" out.posts.tsv; fi
@@ -1584,7 +1649,7 @@ keep_sources() {
 # A change to build.sh builds the whole site. So does --update without out/.
 whole=1
 if [[ ${1:-} == --update && -d out && -f out.sources && -f out.posts.tsv ]]; then
-  whole='' changed=() posts=() checks=() copies=() pages=() read_them='' redo_changelog='' redo_books='' redo_about='' want=''
+  whole='' changed=() posts=() checks=() copies=() pages=() asset_swaps=() read_them='' redo_changelog='' redo_books='' redo_about='' want=''
   # The files whose line is new, different or gone.
   while IFS= read -r file; do
     changed+=("$file")
@@ -1603,6 +1668,19 @@ if [[ ${1:-} == --update && -d out && -f out.sources && -f out.posts.tsv ]]; the
     pages/*.html) if [[ -f $file ]]; then pages+=("$file"); else whole=1; fi ;;
     public/books/*) copies+=("$file") redo_books=1 ;;
     public/photos/*) copies+=("$file") redo_about=1 ;;
+    public/css/*.css | public/js/*.js)
+      copies+=("$file")
+      if [[ -f $file ]]; then
+        old_ver=$(awk -v f="$file" '$3 == f { print $1 "-" $2; exit }' out.sources)
+        if [[ -n $old_ver ]]; then
+          asset_swaps+=("/${file#public/}?v=$old_ver|$(asset_url "${file#public/}")")
+        else
+          whole=1
+        fi
+      else
+        whole=1
+      fi
+      ;;
     public/*) copies+=("$file") ;;
     esac # anything else, like an editor's backup file, the site doesn't use
     case $file in
@@ -1663,6 +1741,7 @@ if [[ -z $whole ]]; then
   if [[ -n $redo_books ]]; then books; fi
   if [[ -n $redo_about ]]; then pages+=(pages/about.html); fi
   ((${#pages[@]} == 0)) || static_pages "${pages[@]}"
+  ((${#asset_swaps[@]} == 0)) || refresh_asset_urls out
   keep_sources
   echo "Updated out/ for ${changed[*]}."
   exit 0

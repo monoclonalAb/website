@@ -78,7 +78,16 @@
       ]
     },
     {
-      "source": "/fonts/:path*",
+      "source": "/((?!api/).*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/:dir(fonts|css|js)/:path*",
       "headers": [
         {
           "key": "Cache-Control",
@@ -87,7 +96,7 @@
       ]
     },
     {
-      "source": "/:dir(photos|books|waves)/:path*",
+      "source": "/:dir(photos|books|waves|writing-assets)/:path*",
       "headers": [
         {
           "key": "Cache-Control",
