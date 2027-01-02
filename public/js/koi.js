@@ -828,6 +828,7 @@ function followHead(m, size, dt) {
 // Only a new pair needs the swim through the lettering.
 export function swim(field, visit) {
   const hero = field.closest(".hero");
+  const reading = matchMedia("(min-width: 1200px)");
   let tank = hero && !visit.emerged ? aquarium(hero) : null;
   const pair = exits.map((_, i) => {
     const size = i ? 1 : 0.86;
@@ -853,10 +854,11 @@ export function swim(field, visit) {
 
   field.koiFrame = ({ time, width, height, mark, wake, current }) => {
     const type = hero ? lineHeight / 88 : 1;
-    const size = Math.min(type, width / (hero ? 720 : 370), height / 900);
     // On Home reserve the same space as half the reading column and
     // its 48px margin. Beside a post the grid is already that narrow.
     const water = width - (hero ? 408 * Math.max(1, type) : 0);
+    const fit = !hero || reading.matches ? water / 370 : width / 720;
+    const size = Math.min(type, fit, height / 900);
     const xRoom = Math.max(0, (water / size - 370) / 2);
     const yRoom = Math.min(xRoom, Math.max(0, height / size / 2 - 450));
     const scale = size * fitWater(visit, xRoom, yRoom);

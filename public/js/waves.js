@@ -1357,7 +1357,7 @@
       // Sample the last lettering frame before this one moves the alphabet.
       const letters = pulse?.water.cells;
       const grid = {
-        width: columns * spacing, height, time,
+        width, height, time,
         mark: hasKoi ? markGrid(marks, columns, rows, spacing, pitchY) : null,
         current(x, y, nx, ny) {
           if (!passing && !letters) return null;
