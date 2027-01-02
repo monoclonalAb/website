@@ -1977,7 +1977,10 @@
           add(el.getAttribute("src"), { credentials: "same-origin", signal });
           if (el.dataset.koi) add(el.dataset.koi, { credentials: "same-origin", signal });
         }
-        await Promise.allSettled([...fetches].map(([href, init]) => fetch(href, init)));
+        await Promise.allSettled([...fetches].map(async ([href, init]) => {
+          const asset = await fetch(href, init);
+          if (asset.ok) await asset.arrayBuffer();
+        }));
         if (signal.aborted) return null;
         return { baseUrl, redirected: res.redirected };
       } catch {
@@ -2034,7 +2037,7 @@
   });
 
   document.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || navReducedMotion.matches) return;
+    if (event.button !== 0 || !shouldSpeculate()) return;
     clearTimeout(hoverTimer);
     hoverTimer = 0;
     const url = eligibleUrl(event.target);
