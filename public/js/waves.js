@@ -12,6 +12,7 @@
 "use strict";
 
 (() => {
+  const script = document.currentScript;
   const GLYPHS = ".,:;+xX#MW@'";
   const GLYPH_COUNT = GLYPHS.length;
   const FIRST_HEAVY = GLYPHS.indexOf("x");
@@ -1840,7 +1841,7 @@
         return;
       }
       if (!ready || stop || document.hidden || (!home && !visit)) return;
-      import("./koi.js").then(({ swim }) => {
+      import(script?.dataset.koi || "./koi.js").then(({ swim }) => {
         if (away || stop || !allowed.matches || document.hidden) return;
         if (home && !visit) visit = { time: 0, seed: Math.random() };
         stop = swim(field, visit);
